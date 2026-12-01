@@ -181,6 +181,8 @@ const buildRunFontFragment = (fontName = defaultFont) =>
     .ele('@w', 'rFonts')
     .att('@w', 'ascii', fontName)
     .att('@w', 'hAnsi', fontName)
+    // Word picks the font for CJK characters from w:eastAsia, not w:ascii/w:hAnsi.
+    .att('@w', 'eastAsia', fontName)
     .up();
 
 const buildRunStyleFragment = (type = 'Hyperlink') =>

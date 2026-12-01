@@ -90,9 +90,25 @@ const withValidityFixes = (expected, actual) => {
   return [...differences(expectedRest, actualRest), ...stillNull];
 };
 
+// 1.23.3 set a run font's w:ascii and w:hAnsi but not w:eastAsia, so CJK text fell back to the
+// document default (issue #254). Every such run font now carries w:eastAsia too; add it to 1.23.3's
+// run fonts (canonical form sorts attributes) so only that change is forgiven.
+const RUN_FONTS_WITHOUT_EAST_ASIA = /<w:rFonts w:ascii="([^"]*)" w:hAnsi="\1">/g;
+const withEastAsiaRunFonts = (parts) =>
+  Object.fromEntries(
+    Object.entries(parts).map(([name, xml]) => [
+      name,
+      xml.replaceAll(
+        RUN_FONTS_WITHOUT_EAST_ASIA,
+        '<w:rFonts w:ascii="$1" w:eastAsia="$1" w:hAnsi="$1">'
+      ),
+    ])
+  );
+
 // Both renders as one comparable value: whether they threw alike, and the parts that differ.
 const compare = async (entry) => {
-  const expected = await render({ convert: baseline, entry, dropLateGrids: true });
+  const baselineRender = await render({ convert: baseline, entry, dropLateGrids: true });
+  const expected = { ...baselineRender, parts: withEastAsiaRunFonts(baselineRender.parts) };
   const actual = await render({ convert: HTMLtoDOCX, entry });
   return {
     error:
