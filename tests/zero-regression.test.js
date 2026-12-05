@@ -90,6 +90,23 @@ const withValidityFixes = (expected, actual) => {
   return [...differences(expectedRest, actualRest), ...stillNull];
 };
 
+// Issue #268: 1.23.3 dropped the text styles of a container (`<div style="color: red">`), so its
+// children came out unstyled. They now inherit them, as in CSS, which is an intended change to the
+// document part of these entries only. Every other part must still match.
+const INHERITS_CONTAINER_STYLES = new Set([
+  'tests/html-parser.test.js#21',
+  'tests/html-parser.test.js#22',
+  'tests/vtree-iteration.test.js#2',
+  'tests/vtree-iteration.test.js#8',
+]);
+
+const withIntendedChanges = (entry, expected, actual) => {
+  if (!INHERITS_CONTAINER_STYLES.has(entry.name)) return withValidityFixes(expected, actual);
+  const { [DOCUMENT]: _expectedDocument, ...expectedRest } = expected.parts;
+  const { [DOCUMENT]: _actualDocument, ...actualRest } = actual.parts;
+  return differences(expectedRest, actualRest);
+};
+
 // Both renders as one comparable value: whether they threw alike, and the parts that differ.
 const compare = async (entry) => {
   const expected = await render({ convert: baseline, entry, dropLateGrids: true });
@@ -97,7 +114,7 @@ const compare = async (entry) => {
   return {
     error:
       actual.error === expected.error ? 'same' : { expected: expected.error, actual: actual.error },
-    differences: withValidityFixes(expected, actual),
+    differences: withIntendedChanges(entry, expected, actual),
   };
 };
 
