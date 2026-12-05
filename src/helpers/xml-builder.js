@@ -59,6 +59,7 @@ import {
   defaultTableBorderAttributeOptions,
 } from '../constants';
 import { vNodeHasChildren } from '../utils/vnode';
+import { applyInheritedStyles, pickInheritedStyles } from '../utils/style';
 import { isValidUrl } from '../utils/url';
 import { isZeroOrTruthy } from '../utils/truthy-check';
 
@@ -5431,6 +5432,20 @@ const buildTable = async (vNode, attributes, docxDocumentInstance) => {
   });
   const tablePropertiesFragment = buildTableProperties(modifiedAttributes);
   tableFragment.import(tablePropertiesFragment);
+
+  // Cascade the table's inheritable styles (its own, or ones it inherited from a
+  // container) onto its rows; buildTableRow already passes row styles to cells.
+  const tableInheritedStyles = pickInheritedStyles(vNode.properties && vNode.properties.style);
+  if (tableInheritedStyles && vNodeHasChildren(vNode)) {
+    vNode.children.forEach((childVNode) => {
+      const rows = ['thead', 'tbody'].includes(childVNode.tagName)
+        ? childVNode.children || []
+        : [childVNode];
+      rows
+        .filter((rowVNode) => rowVNode.tagName === 'tr')
+        .forEach((rowVNode) => applyInheritedStyles(rowVNode, tableInheritedStyles));
+    });
+  }
 
   // We need to avoid building table grid multiple times
   // So we use a bool variable to check if in for loop
