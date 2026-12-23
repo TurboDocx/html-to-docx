@@ -1,7 +1,7 @@
-import HTMLtoDOCX from '../index.js';
+import HTMLtoDOCX from '../index';
 import { defaultDocumentOptions } from '../src/constants';
 import createDocumentOptionsAndMergeWithDefaults from '../src/utils/options-utils';
-import { parseDOCX } from './helpers/docx-assertions.js';
+import { parseDOCX } from './helpers/docx-assertions';
 
 describe('Document options', () => {
   test.each([
@@ -17,7 +17,9 @@ describe('Document options', () => {
   });
 
   test.each([undefined, null, {}])('merges %p options with defaults', (options) => {
-    expect(createDocumentOptionsAndMergeWithDefaults(options)).toEqual(defaultDocumentOptions);
+    expect(createDocumentOptionsAndMergeWithDefaults(options)).toStrictEqual(
+      defaultDocumentOptions
+    );
   });
 
   test('normalizes units and preserves false options without mutating the input', () => {
@@ -36,8 +38,8 @@ describe('Document options', () => {
       complexScriptFontSize: 20,
       table: { row: { cantSplit: false } },
     });
-    expect(options.pageSize).toEqual({ width: '8.5in', height: '11in' });
-    expect(options.margins).toEqual({ top: '1in' });
+    expect(options.pageSize).toStrictEqual({ width: '8.5in', height: '11in' });
+    expect(options.margins).toStrictEqual({ top: '1in' });
     expect(options.fontSize).toBe('12pt');
     expect(options.complexScriptFontSize).toBe('10pt');
   });
