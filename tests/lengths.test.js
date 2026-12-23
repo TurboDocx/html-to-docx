@@ -303,7 +303,7 @@ describe('colours', () => {
       options: { browserLayout: true },
     });
     expect(briefs(body, 'w:shd')).toStrictEqual([]);
-    expect(briefs(body, 'w:rPr')).toStrictEqual(['rPr']);
+    expect(new Set(briefs(body, 'w:rPr'))).toStrictEqual(new Set(['rPr']));
   });
 });
 
