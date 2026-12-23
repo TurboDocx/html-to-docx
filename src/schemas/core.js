@@ -4,7 +4,7 @@ import { applicationName } from '../constants';
 
 const xmlnsNamespace = 'http://www.w3.org/2000/xmlns/';
 
-// # Reason: The properties are text supplied by the caller. They are written as text nodes so the
+// The properties are text supplied by the caller. They are written as text nodes so the
 // serializer escapes them once, instead of being interpolated into an XML string where `<` would
 // be parsed as markup and an entity would be escaped a second time.
 const generateCoreXML = (
@@ -18,6 +18,7 @@ const generateCoreXML = (
   createdAt = new Date(),
   modifiedAt = new Date()
 ) => {
+  // oxlint-disable-next-line unicorn/text-encoding-identifier-case -- the XML name is "UTF-8"
   const coreProperties = create({ encoding: 'UTF-8', standalone: true })
     .ele(namespaces.coreProperties, 'cp:coreProperties')
     .att(xmlnsNamespace, 'xmlns:dc', namespaces.dc)

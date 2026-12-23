@@ -5,9 +5,9 @@
  * https://github.com/TurboDocx/html-to-docx/issues/244
  */
 import JSZip from 'jszip';
-import HTMLtoDOCX from '../index.js';
-import generateCoreXML from '../src/schemas/core.js';
-import { applicationName } from '../src/constants.js';
+import HTMLtoDOCX from '../index';
+import generateCoreXML from '../src/schemas/core';
+import { applicationName } from '../src/constants';
 
 const readCoreXml = async (options) => {
   const docx = await HTMLtoDOCX('<p>body</p>', null, options);
