@@ -24,7 +24,10 @@ const SPECIFICITY_SLOT = {
 const specificityOf = (selectorNode) => {
   const specificity = [0, 0, 0];
   selectorNode.children.forEach(({ type, name }) => {
-    if (type in SPECIFICITY_SLOT && name !== '*' && name !== 'where') {
+    const countsForNothing =
+      (type === 'TypeSelector' && name === '*') ||
+      (type === 'PseudoClassSelector' && name === 'where');
+    if (type in SPECIFICITY_SLOT && !countsForNothing) {
       specificity[SPECIFICITY_SLOT[type]] += 1;
     }
   });
