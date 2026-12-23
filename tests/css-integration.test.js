@@ -6,8 +6,10 @@
  * styling reached the DOCX output.
  */
 
-import HTMLtoDOCX from '../index.js';
-import { parseDOCX, assertRunColor } from './helpers/docx-assertions.js';
+import JSZip from 'jszip';
+
+import HTMLtoDOCX from '../index';
+import { parseDOCX, assertRunColor } from './helpers/docx-assertions';
 
 describe('CSS stylesheet support - end to end', () => {
   test('documentOptions.css colors a matching paragraph run', async () => {
@@ -33,7 +35,7 @@ describe('CSS stylesheet support - end to end', () => {
   test('embedded <style> tag styles the body and does not leak as text', async () => {
     const html = '<style>p { color: #00aa00; }</style><p>Body text</p>';
 
-    const buffer = await HTMLtoDOCX(html, null, { deterministicIds: true });
+    const buffer = await HTMLtoDOCX(html, null, { browserLayout: true, deterministicIds: true });
     const parsed = await parseDOCX(buffer);
 
     assertRunColor(parsed, 0, '00aa00');
@@ -66,7 +68,6 @@ describe('CSS stylesheet support - end to end', () => {
     );
 
     // header*.xml / footer*.xml live alongside document.xml in the zip
-    const JSZip = (await import('jszip')).default;
     const zip = await JSZip.loadAsync(buffer);
     const names = Object.keys(zip.files);
     const headerName = names.find((n) => /word\/header\d*\.xml$/.test(n));
@@ -74,10 +75,8 @@ describe('CSS stylesheet support - end to end', () => {
     const headerXml = await zip.file(headerName).async('string');
     const footerXml = await zip.file(footerName).async('string');
 
-    // Header/footer fragments serialize with a namespace-prefixed attribute
-    // (e.g. `ns1:val`), so match the jc value prefix-agnostically.
-    expect(headerXml).toMatch(/<jc\b[^>]*val="right"/);
-    expect(footerXml).toMatch(/<jc\b[^>]*val="center"/);
+    expect(headerXml).toContain('<w:jc w:val="right"');
+    expect(footerXml).toContain('<w:jc w:val="center"');
   });
 
   test('richer CSS properties from a stylesheet render (font, size, background)', async () => {
@@ -99,6 +98,35 @@ describe('CSS stylesheet support - end to end', () => {
     expect(xml).toMatch(/<w:sz w:val="28"/); // 14pt -> 28 half-points
     expect(xml).toMatch(/<w:shd[^>]*w:fill="1a3c7a"/); // background-color -> w:shd
     expect(xml).toContain('<w:color w:val="ffffff"'); // color
+  });
+
+  test('embedded <style> tags apply together with the css option', async () => {
+    const html = '<style>p { text-align: center; }</style><p>Both</p>';
+    const buffer = await HTMLtoDOCX(html, null, { css: 'p { color: #ff0000; }' });
+    const parsed = await parseDOCX(buffer);
+
+    assertRunColor(parsed, 0, 'ff0000');
+    expect(parsed.xml).toContain('<w:jc w:val="center"');
+  });
+
+  test('embedded <style> tags do nothing without css or browserLayout, as before', async () => {
+    const html = '<style>p { color: #00aa00; }</style><p>Body text</p>';
+    const { xml } = await parseDOCX(await HTMLtoDOCX(html, null, {}));
+
+    expect(xml).not.toContain('<w:color');
+  });
+
+  test('css applies to a page section and its own header', async () => {
+    const buffer = await HTMLtoDOCX('<div data-docx-section="0"><p>Body</p></div>', null, {
+      css: 'p { text-align: center; }',
+      sections: [{ headerHTML: '<p>Section header</p>' }],
+    });
+    const zip = await JSZip.loadAsync(buffer);
+    const parts = await Promise.all(
+      ['word/document.xml', 'word/header1.xml'].map((name) => zip.file(name).async('string'))
+    );
+
+    parts.forEach((xml) => expect(xml).toMatch(/<w:jc\b[^>]*val="center"/));
   });
 
   test('no css option leaves output unchanged (backward compatible)', async () => {

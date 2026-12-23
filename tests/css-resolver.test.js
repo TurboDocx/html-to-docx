@@ -10,8 +10,8 @@
  * resolver's cascade logic directly.
  */
 
-import createHTMLtoVDOM from '../src/helpers/html-parser.js';
-import { applyStylesheet, extractAndStripStyleTags } from '../src/helpers/css-resolver.js';
+import createHTMLtoVDOM from '../src/helpers/html-parser';
+import { applyStylesheet, extractAndStripStyleTags } from '../src/helpers/css-resolver';
 import { parseDocument } from 'htmlparser2';
 import { selectAll } from 'css-select';
 
@@ -71,10 +71,7 @@ describe('CSS resolver - selector support via convertHTML', () => {
   });
 
   test('grouped selectors apply to all listed elements', () => {
-    const vtree = convertHTML(
-      { css: 'h1, h2 { text-align: center; }' },
-      '<h1>a</h1><h2>b</h2>'
-    );
+    const vtree = convertHTML({ css: 'h1, h2 { text-align: center; }' }, '<h1>a</h1><h2>b</h2>');
     expect(styleOf(findNode(vtree, 'h1'))['text-align']).toBe('center');
     expect(styleOf(findNode(vtree, 'h2'))['text-align']).toBe('center');
   });
