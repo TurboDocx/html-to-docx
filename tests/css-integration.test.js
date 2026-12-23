@@ -119,6 +119,7 @@ describe('CSS stylesheet support - end to end', () => {
   test('css applies to a page section and its own header', async () => {
     const buffer = await HTMLtoDOCX('<div data-docx-section="0"><p>Body</p></div>', null, {
       css: 'p { text-align: center; }',
+      header: true,
       sections: [{ headerHTML: '<p>Section header</p>' }],
     });
     const zip = await JSZip.loadAsync(buffer);

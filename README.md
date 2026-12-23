@@ -493,7 +493,8 @@ How it resolves:
   matching stylesheet rule, so existing inline styles keep working unchanged.
 - **Embedded `<style>` tags:** with the `css` option or `browserLayout: true`,
   `<style>` blocks inside your HTML are honored and removed from the output.
-  Without either, they are ignored as before.
+  Without either, their text
+  is written into the document as before.
 - **Applies everywhere:** the stylesheet is applied to the content, header, and
   footer HTML.
 - **Supported properties:** any CSS property this library already understands
