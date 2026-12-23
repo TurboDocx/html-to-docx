@@ -191,6 +191,9 @@ export const buildOmmlFragment = (omml, display) => {
   }
 
   const ommlFragment = fragment(ensureNamespaces(normalized));
+  if (ommlFragment.node.childNodes.length !== 1) {
+    throw new Error('Converter output must be a single element');
+  }
   decodeParsedEntities(ommlFragment.node);
   return ommlFragment;
 };

@@ -1,6 +1,7 @@
 /* eslint-disable no-useless-escape */
 import JSZip from 'jszip';
 import { minify } from 'html-minifier-terser';
+import { nanoid } from 'nanoid';
 
 import createDocumentOptionsAndMergeWithDefaults from './src/utils/options-utils';
 import addFilesToContainer from './src/html-to-docx';
@@ -9,28 +10,32 @@ import addFilesToContainer from './src/html-to-docx';
 // self-closing elements such as <mspace/> (which then swallow their siblings) and trims
 // meaningful whitespace after an inline element that ends with an equation.
 // Equations are set aside while minifying and put back untouched afterwards.
-const MATH_ELEMENT_REGEX = /<math(?=[\s>/])[\s\S]*?<\/math\s*>/gi;
-const MATH_PLACEHOLDER_REGEX = /<span data-html-to-docx-math="(\d+)"><\/span>/g;
+// Comments are matched too, so that a <math> inside one is not taken for an equation. An
+// unclosed comment or <math> matches to the end of the input, which keeps the scan linear.
+const COMMENT_OR_MATH_REGEX = /<!--[\s\S]*?(?:-->|$)|<math(?=[\s>/])[\s\S]*?(?:(<\/math\s*>)|$)/gi;
 
 const minifyHTMLString = async (htmlString) => {
   try {
     if (typeof htmlString === 'string' || htmlString instanceof String) {
       const mathFragments = [];
-      const protectedHTMLString = String(htmlString).replaceAll(MATH_ELEMENT_REGEX, (match) => {
-        mathFragments.push(match);
-        return `<span data-html-to-docx-math="${mathFragments.length - 1}"></span>`;
-      });
+      // Random, so that no markup in the input can pass for a placeholder.
+      const placeholderId = nanoid();
+      const protectedHTMLString = String(htmlString).replaceAll(
+        COMMENT_OR_MATH_REGEX,
+        (match, closingMathTag) => {
+          if (!closingMathTag) return match;
+          mathFragments.push(match);
+          return `<span data-math="${placeholderId}:${mathFragments.length - 1}"></span>`;
+        }
+      );
 
       const minifiedHTMLString = await minify(protectedHTMLString, {
         collapseWhitespace: true,
         removeComments: true,
       });
 
-      if (mathFragments.length === 0) {
-        return minifiedHTMLString;
-      }
       return minifiedHTMLString.replaceAll(
-        MATH_PLACEHOLDER_REGEX,
+        new RegExp(`<span data-math="${placeholderId}:(\\d+)"></span>`, 'g'),
         (match, index) => mathFragments[Number(index)]
       );
     }
