@@ -12,8 +12,8 @@
 import HTMLtoDOCX from '../index';
 import { parseDOCX } from './helpers/docx-assertions';
 
-async function bodyXml(html) {
-  const buf = await HTMLtoDOCX(html, null, { deterministicIds: true });
+async function bodyXml(html, options = { browserLayout: true }) {
+  const buf = await HTMLtoDOCX(html, null, { deterministicIds: true, ...options });
   const { xml } = await parseDOCX(buf);
   return xml;
 }
@@ -235,5 +235,49 @@ describe('Container style inheritance (issue #268)', () => {
     });
     // The div's own page-break-after still produces exactly one break
     expect(xml.match(/<w:br w:type="page"\/>/g)).toHaveLength(1);
+  });
+
+  test('font-style on a wrapping div cascades to runs', async () => {
+    const xml = await bodyXml('<div style="font-style: italic;"><p>Slanted</p></div>');
+    expect(runsWithText(xml, 'Slanted')[0]).toMatch(/<w:i\/>/);
+  });
+
+  // The document default is 11pt (22 half-points).
+  test.each([
+    ['em in em', '<div style="font-size: 2em"><p style="font-size: 2em">T</p></div>', '88'],
+    [
+      'em through nested divs',
+      '<div style="font-size: 2em"><div style="font-size: 2em"><p>T</p></div></div>',
+      '88',
+    ],
+    ['% in %', '<div style="font-size: 200%"><p style="font-size: 150%">T</p></div>', '66'],
+    ['em in pt', '<div style="font-size: 20pt"><p style="font-size: 0.5em">T</p></div>', '20'],
+    ['pt in em', '<div style="font-size: 3em"><p style="font-size: 12pt">T</p></div>', '24'],
+    ['rem in pt', '<div style="font-size: 40pt"><p style="font-size: 1rem">T</p></div>', '22'],
+    [
+      'an unreadable size',
+      '<div style="font-size: 20pt"><p style="font-size: junk">T</p></div>',
+      '40',
+    ],
+  ])('resolves a nested font-size: %s', async (_name, html, size) => {
+    expect(sizeOf(runsWithText(await bodyXml(html), 'T')[0])).toBe(size);
+  });
+
+  test('a page section and a <figure> cascade to their content', async () => {
+    const section = await bodyXml(
+      '<div data-docx-section="0" style="color: #ff0000;"><p>InSection</p></div>',
+      { browserLayout: true, sections: [{}] }
+    );
+    const figure = await bodyXml(
+      '<figure style="color: #ff0000;"><table><tr><td>InFigure</td></tr></table></figure>'
+    );
+    expect(colorOf(runsWithText(section, 'InSection')[0])).toBe('FF0000');
+    expect(colorOf(runsWithText(figure, 'InFigure')[0])).toBe('FF0000');
+  });
+
+  test('changes nothing without browserLayout', async () => {
+    const plain = '<div><h1>T</h1>bare<table><tr><td>C</td></tr></table></div>';
+    const styled = plain.replace('<div>', '<div style="color: red; font-size: 2em">');
+    await expect(bodyXml(styled, {})).resolves.toBe(await bodyXml(plain, {}));
   });
 });
