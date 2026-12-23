@@ -431,7 +431,7 @@ Full examples can be found under `example/`, including a complete
     - `keepNext` <?[Boolean]> keep with next paragraph. Defaults to `true`
     - `outlineLevel` <?[Number]> outline level (0-5)
   - `decodeUnicode` <?[Boolean]> flag to enable unicode decoding of header, body and footer. Defaults to `false`.
-  - `css` <?[String]> a CSS stylesheet applied to the content, header, and footer HTML. Selectors (type, class, id, descendant, grouped, etc.) are resolved with standard specificity and folded into each element's style; an element's own inline `style` always wins. Embedded `<style>` tags in the HTML are honored too. See [CSS Stylesheet Support](#css-stylesheet-support). Defaults to `null`.
+  - `css` <?[String]> a CSS stylesheet applied to the content, header, and footer HTML. Selectors (type, class, id, descendant, grouped, etc.) are resolved with standard specificity and folded into each element's style; an element's own inline `style` always wins. Embedded `<style>` tags in the HTML are honored too, with this option or `browserLayout`. See [CSS Stylesheet Support](#css-stylesheet-support). Defaults to `null`.
   - `lang` <?[String]> language localization code for spell checker to work properly. Defaults to `en-US`.
   - `direction` <?[String]> text direction for RTL (right-to-left) languages. Set to `'rtl'` for Arabic, Hebrew, etc. Defaults to `'ltr'`.
   - `preProcessing` <?[Object]>
@@ -505,7 +505,7 @@ Not supported in this version: `!important`, at-rules such as `@media` and
 `@font-face`, and external `<link rel="stylesheet">` files (pass the CSS text
 via the `css` option instead).
 
-A runnable example lives in [`example/example-css-stylesheet.js`](example/example-css-stylesheet.js).
+A runnable example lives in [`example/example-css-stylesheet.mjs`](example/example-css-stylesheet.mjs).
 
 ## Browser layout
 

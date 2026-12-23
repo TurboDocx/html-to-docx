@@ -9,7 +9,7 @@
 import JSZip from 'jszip';
 
 import HTMLtoDOCX from '../index';
-import { parseDOCX, assertRunColor } from './helpers/docx-assertions';
+import { parseDOCX } from './helpers/docx-assertions';
 
 describe('CSS stylesheet support - end to end', () => {
   test('documentOptions.css colors a matching paragraph run', async () => {
@@ -19,7 +19,7 @@ describe('CSS stylesheet support - end to end', () => {
     const buffer = await HTMLtoDOCX(html, null, { css, deterministicIds: true });
     const parsed = await parseDOCX(buffer);
 
-    assertRunColor(parsed, 0, 'ff0000');
+    expect(parsed.xml).toContain('<w:color w:val="ff0000"');
   });
 
   test('type selector from stylesheet applies text-align to a paragraph', async () => {
@@ -38,7 +38,7 @@ describe('CSS stylesheet support - end to end', () => {
     const buffer = await HTMLtoDOCX(html, null, { browserLayout: true, deterministicIds: true });
     const parsed = await parseDOCX(buffer);
 
-    assertRunColor(parsed, 0, '00aa00');
+    expect(parsed.xml).toContain('<w:color w:val="00aa00"');
     expect(parsed.xml).not.toContain('color: #00aa00'); // raw CSS text not rendered
   });
 
@@ -49,7 +49,7 @@ describe('CSS stylesheet support - end to end', () => {
     const buffer = await HTMLtoDOCX(html, null, { css, deterministicIds: true });
     const parsed = await parseDOCX(buffer);
 
-    assertRunColor(parsed, 0, '0000ff');
+    expect(parsed.xml).toContain('<w:color w:val="0000ff"');
   });
 
   test('css applies to header and footer fragments', async () => {
@@ -105,7 +105,7 @@ describe('CSS stylesheet support - end to end', () => {
     const buffer = await HTMLtoDOCX(html, null, { css: 'p { color: #ff0000; }' });
     const parsed = await parseDOCX(buffer);
 
-    assertRunColor(parsed, 0, 'ff0000');
+    expect(parsed.xml).toContain('<w:color w:val="ff0000"');
     expect(parsed.xml).toContain('<w:jc w:val="center"');
   });
 

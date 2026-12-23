@@ -1,8 +1,8 @@
-/* eslint-disable no-console */
-const fs = require('fs');
-// FIXME: Incase you have the npm package
-// const HTMLtoDOCX = require('@turbodocx/html-to-docx');
-const HTMLtoDOCX = require('../dist/html-to-docx.umd');
+/* oxlint-disable import/no-nodejs-modules, node/no-top-level-await -- a Node script */
+import { writeFile } from 'node:fs/promises';
+
+// With the npm package: import HTMLtoDOCX from '@turbodocx/html-to-docx';
+import HTMLtoDOCX from '../dist/html-to-docx.umd.js';
 
 const filePath = './example-css-stylesheet.docx';
 
@@ -84,19 +84,5 @@ const css = `
   }
 `;
 
-(async () => {
-  const fileBuffer = await HTMLtoDOCX(htmlString, null, {
-    css,
-    table: { row: { cantSplit: true } },
-    // deterministicIds is ONLY for CI/CD testing. Do NOT use in production.
-    deterministicIds: process.env.DETERMINISTIC_IDS === 'true',
-  });
-
-  fs.writeFile(filePath, fileBuffer, (error) => {
-    if (error) {
-      console.log('Docx file creation failed');
-      return;
-    }
-    console.log('Docx file created successfully');
-  });
-})();
+const docx = await HTMLtoDOCX(htmlString, null, { css, table: { row: { cantSplit: true } } });
+await writeFile(filePath, docx);

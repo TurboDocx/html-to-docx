@@ -371,9 +371,6 @@ function convertHTML(options, html) {
   const converter = createConverter(VNode, VText);
   const tags = parseHTML(htmlString);
 
-  // Fold any attached stylesheet (opts.css) and embedded <style> tags into each
-  // element's inline `style` before building the VDOM. Resilient by design: a
-  // malformed sheet or unsupported selector never throws.
   // Embedded <style> tags alone need browserLayout, so that existing documents do not change.
   if (opts.css || opts.browserLayout) {
     applyStylesheet({ dom: tags, css: opts.css });

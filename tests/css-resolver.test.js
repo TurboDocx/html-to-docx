@@ -10,17 +10,18 @@
  * resolver's cascade logic directly.
  */
 
-import createHTMLtoVDOM from '../src/helpers/html-parser';
-import { applyStylesheet, extractAndStripStyleTags } from '../src/helpers/css-resolver';
 import { parseDocument } from 'htmlparser2';
 import { selectAll } from 'css-select';
 
+import { applyStylesheet, extractAndStripStyleTags } from '../src/helpers/css-resolver';
+import createHTMLtoVDOM from '../src/helpers/html-parser';
+
 const convertHTML = createHTMLtoVDOM();
 
-/** Depth-first search for the first VNode with the given tag name. */
+// Finds the first VNode with the given tag name.
 function findNode(vtree, tagName) {
   const stack = Array.isArray(vtree) ? [...vtree] : [vtree];
-  while (stack.length) {
+  while (stack.length > 0) {
     const node = stack.shift();
     if (!node) continue; // eslint-disable-line no-continue
     if (node.tagName === tagName) return node;
@@ -29,11 +30,11 @@ function findNode(vtree, tagName) {
   return null;
 }
 
-/** Collect every tag name present in a vtree. */
+// Collects every tag name present in a vtree.
 function collectTagNames(vtree) {
   const names = [];
   const stack = Array.isArray(vtree) ? [...vtree] : [vtree];
-  while (stack.length) {
+  while (stack.length > 0) {
     const node = stack.shift();
     if (!node) continue; // eslint-disable-line no-continue
     if (node.tagName) names.push(node.tagName);
@@ -78,7 +79,7 @@ describe('CSS resolver - selector support via convertHTML', () => {
 
   test('no css and no <style> leaves elements untouched', () => {
     const vtree = convertHTML({}, '<p>hi</p>');
-    expect(styleOf(findNode(vtree, 'p'))).toEqual({});
+    expect(styleOf(findNode(vtree, 'p'))).toStrictEqual({});
   });
 });
 
@@ -120,13 +121,13 @@ describe('CSS resolver - cascade and specificity', () => {
 describe('CSS resolver - embedded <style> tags', () => {
   test('<style> rules are applied to the document body', () => {
     const html = '<style>p { color: teal; }</style><p>hi</p>';
-    const vtree = convertHTML({}, html);
+    const vtree = convertHTML({ browserLayout: true }, html);
     expect(styleOf(findNode(vtree, 'p')).color).toBe('teal');
   });
 
   test('<style> element is stripped so its text does not leak as content', () => {
     const html = '<style>p { color: teal; }</style><p>hi</p>';
-    const vtree = convertHTML({}, html);
+    const vtree = convertHTML({ browserLayout: true }, html);
     expect(collectTagNames(vtree)).not.toContain('style');
   });
 
@@ -162,7 +163,7 @@ describe('CSS resolver - robustness', () => {
 
   test('empty css string is a no-op', () => {
     const vtree = convertHTML({ css: '' }, '<p>hi</p>');
-    expect(styleOf(findNode(vtree, 'p'))).toEqual({});
+    expect(styleOf(findNode(vtree, 'p'))).toStrictEqual({});
   });
 
   test('@media (and other at-rules) are ignored, not applied unconditionally', () => {
@@ -181,6 +182,11 @@ describe('CSS resolver - robustness', () => {
 });
 
 describe('CSS resolver - functional pseudo-class specificity', () => {
+  test(':where() has no specificity, so a type selector before it wins', () => {
+    const vtree = convertHTML({ css: 'p { color: blue; } :where(p) { color: red; }' }, '<p>x</p>');
+    expect(styleOf(findNode(vtree, 'p')).color).toBe('blue');
+  });
+
   test('a functional pseudo-class argument does not inflate specificity', () => {
     // p.a has specificity (0,1,1). :where(p) must not be counted as (0,1,1)
     // by walking into its argument, otherwise it would tie and win on order.
