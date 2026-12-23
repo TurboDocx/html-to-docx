@@ -8,7 +8,12 @@ import axios from 'axios';
 
 import { dataUrl, pngOfSize, pngUrl } from './helpers/images';
 import { briefs, render } from './helpers/render';
-import { getMimeType, guessMimeTypeFromBase64, measureImage } from '../src/utils/image';
+import {
+  getMimeType,
+  guessMimeTypeFromBase64,
+  measureImage,
+  parseSVGDimensions,
+} from '../src/utils/image';
 
 jest.mock('axios');
 
@@ -61,6 +66,12 @@ describe('the size of a 400 x 200 picture', () => {
       { attributes: 'style="height: 150px; max-height: 50px"', extent: inPixels(100, 50) },
       { attributes: 'style="height: 30px; max-height: 50px"', extent: inPixels(60, 30) },
       { attributes: 'style="color: red"', extent: inPixels(400, 200) },
+      { attributes: 'width="x" height="y"', extent: inPixels(400, 200) },
+      { attributes: 'style="width: x; height: auto"', extent: inPixels(400, 200) },
+      { attributes: 'style="width: 100px; height: 50%"', extent: inPixels(100, 100) },
+      // `auto` is the natural size of that side, not what the other side makes of it.
+      { attributes: 'width="100" style="height: auto"', extent: inPixels(100, 200) },
+      { attributes: 'width="100" style="width: auto"', extent: inPixels(400, 50) },
     ])('<img $attributes>', async ({ attributes, extent }) => {
       await expect(
         extentOf({ html: `<p><img src="${PICTURE}" ${attributes}></p>`, options })
@@ -167,6 +178,64 @@ describe.each(PLACES)('a picture that cannot be used, in $place', ({ around }) =
   });
 });
 
+describe('an SVG file', () => {
+  const svgUrl = (size) =>
+    dataUrl({
+      type: 'image/svg+xml',
+      content: `<svg xmlns="http://www.w3.org/2000/svg" ${size}></svg>`,
+    });
+  const options = { imageProcessing: { svgHandling: 'native' } };
+
+  it.each([
+    { size: 'width="20" height="10"', extent: 'wp:extent[cx=190500 cy=95250]' },
+    { size: 'height="10" viewBox="0 0 20 10"', extent: 'wp:extent[cx=190500 cy=95250]' },
+    { size: 'width="10" viewBox="0 0 20 10"', extent: 'wp:extent[cx=95250 cy=47625]' },
+    { size: 'width="10foo" height="5"', extent: 'wp:extent[cx=95250 cy=47625]' },
+  ])('of $size', async ({ size, extent }) => {
+    const { body, names } = await render({ html: `<p><img src="${svgUrl(size)}"></p>`, options });
+    expect(briefs(body, 'wp:extent')).toStrictEqual([extent]);
+    expect(mediaOf(names).every((name) => name.endsWith('.svg'))).toBe(true);
+  });
+
+  it.each([
+    'viewBox="1 2 3"',
+    'viewBox="a b c d"',
+    'width="10" viewBox="0 0 0 0"',
+    'width="10" height="x" viewBox="0 0 5"',
+  ])('of no size it can read (%s) is left out', async (size) => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const html = `<p><img src="${svgUrl(size)}"></p>`;
+    await expect(extentOf({ html, options })).resolves.toStrictEqual([]);
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
+  });
+
+  // What sharp is asked to draw when it is installed: 300 x 150 where nothing says.
+  it.each([
+    { size: 'width="10foo" height="5"', width: 10, height: 5 },
+    { size: 'width="1in" height="72pt"', width: 96, height: 96 },
+    { size: 'height="10" viewBox="0 0 20 10"', width: 20, height: 10 },
+    { size: 'width="10" viewBox="0 0 20 10"', width: 10, height: 5 },
+    { size: 'viewBox="0 0 20 10"', width: 20, height: 10 },
+    { size: 'viewBox="1 2 3"', width: 300, height: 150 },
+    { size: 'width="10" viewBox="0 0 0 0"', width: 10, height: 150 },
+    { size: '', width: 300, height: 150 },
+  ])('is measured from its text: <svg $size>', ({ size, width, height }) => {
+    expect(parseSVGDimensions(`<svg ${size}></svg>`)).toStrictEqual({ width, height });
+  });
+});
+
+describe('the name of the file', () => {
+  it.each(['application/octet-stream', 'png'])('is a .png for the type %s', async (type) => {
+    const html = `<p><img src="${dataUrl({
+      type,
+      content: pngOfSize({ width: 4, height: 2 }),
+    })}"></p>`;
+    const { names } = await render({ html });
+    expect(mediaOf(names)).toStrictEqual([expect.stringMatching(/\.png$/)]);
+  });
+});
+
 describe('downloads', () => {
   const HTML = '<p><img src="https://example.com/a.png"></p>';
   const refused = () => Object.assign(new Error('refused'), { request: {} });
@@ -201,6 +270,36 @@ describe('downloads', () => {
       false,
     ]);
   });
+
+  it('takes the default limits when imageProcessing is false', async () => {
+    axios.get.mockResolvedValue({ data: pngOfSize({ width: 4, height: 2 }) });
+    const { body } = await render({
+      html: PLACES.map(({ around }, index) =>
+        around(`<img src="https://example.com/${index}.png">`)
+      ).join(''),
+      options: { imageProcessing: false },
+    });
+    expect(briefs(body, 'wp:extent')).toHaveLength(PLACES.length);
+    expect(axios.get).toHaveBeenCalledTimes(PLACES.length);
+    axios.get.mock.calls.forEach(([, request]) =>
+      expect(request).toMatchObject({ timeout: 5000, maxContentLength: 10 * 1024 * 1024 })
+    );
+  });
+
+  it.each(['favicon.ico', 'drawing.psd', 'film.mp4'])(
+    'leaves out %s in a paragraph: its type is not one it reads',
+    async (file) => {
+      const logs = quiet();
+      axios.get.mockResolvedValue({ data: pngOfSize({ width: 4, height: 2 }) });
+      const html = `<p><img src="https://example.com/${file}">a</p>`;
+      const { body } = await render({ html });
+      expect(briefs(body, 'w:drawing')).toStrictEqual([]);
+      expect(briefs(body, 'w:t')).toStrictEqual(['t"a"']);
+      expect(logs).toStrictEqual([
+        expect.stringMatching(/^warn: \[BUILDPARAGRAPH\] Invalid cached data URL: data:/),
+      ]);
+    }
+  );
 
   it('tries again with a longer timeout, and reports the figures when asked to', async () => {
     const logs = quiet();

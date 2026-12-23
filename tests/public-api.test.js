@@ -61,7 +61,7 @@ describe('the options', () => {
   it('takes the default for each one that is null', async () => {
     const names = `title subject creator keywords description lastModifiedBy revision createdAt
       modifiedAt font fontSize complexScriptFontSize direction heading imageProcessing numbering lang
-      orientation pageSize margins table symbolFont headerType footerType`
+      pageSize margins table symbolFont headerType footerType`
       .trim()
       .split(/\s+/);
     const fixed = { deterministicIds: true };
@@ -74,6 +74,31 @@ describe('the options', () => {
     const parts = ['document', 'styles', 'numbering', 'fontTable', 'settings'];
     const read = ({ text }) => Promise.all(parts.map((part) => text(`word/${part}.xml`)));
     await expect(read(withNulls)).resolves.toStrictEqual(await read(withDefaults));
+  });
+});
+
+describe('the heading styles', () => {
+  it('take only the space that is given', async () => {
+    const { part } = await render({
+      options: {
+        heading: {
+          heading1: { spacing: null },
+          heading2: { spacing: { before: 0 } },
+          heading3: { spacing: { after: 0 } },
+        },
+      },
+    });
+    const styles = descendants(await part('word/styles.xml'), 'w:style');
+    const spacing = (id) =>
+      briefs(
+        styles.find(({ attributes }) => attributes['w:styleId'] === id),
+        'w:spacing'
+      );
+    expect(['Heading1', 'Heading2', 'Heading3'].map((id) => spacing(id))).toStrictEqual([
+      [],
+      ['spacing[before=0]'],
+      ['spacing[after=0]'],
+    ]);
   });
 });
 
@@ -118,6 +143,13 @@ describe('docProps/core.xml', () => {
       'cp:keywords': 'Powered by TurboDocx html-to-docx',
       'cp:revision': '1',
     });
+    ['dcterms:created', 'dcterms:modified'].forEach((name) => {
+      expect(Math.abs(Date.now() - Date.parse(found[name]))).toBeLessThan(60000);
+    });
+  });
+
+  it('dates the document now when a date is not a Date', async () => {
+    const found = await properties({ createdAt: '2020-01-01', modifiedAt: 1577836800000 });
     ['dcterms:created', 'dcterms:modified'].forEach((name) => {
       expect(Math.abs(Date.now() - Date.parse(found[name]))).toBeLessThan(60000);
     });

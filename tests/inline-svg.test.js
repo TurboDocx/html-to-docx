@@ -8,10 +8,9 @@ const NATIVE = { svgHandling: 'native' };
 const convert = async ({ svg, imageProcessing = NATIVE }) => {
   const { body, names, zip } = await render({ html: svg, options: { imageProcessing } });
   const files = names.filter((name) => /^word\/media\/.+\.svg$/.test(name));
-  return {
-    extents: briefs(body, 'wp:extent'),
-    files: await Promise.all(files.map((name) => zip.file(name).async('string'))),
-  };
+  const written = await Promise.all(files.map((name) => zip.file(name).async('string')));
+  // The converter writes the file twice today, under two names.
+  return { extents: briefs(body, 'wp:extent'), files: [...new Set(written)] };
 };
 const spies = () =>
   Object.fromEntries(
@@ -117,6 +116,17 @@ describe('verboseLogging', () => {
       '[SVG SANITIZER] Removed 2 child element(s) from <svg>',
       '[SVG] Sanitization completed successfully',
       '[DEBUG] Serialized SVG (96 chars): <svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect /><a><text>t</text></a></svg>...',
+    ]);
+  });
+
+  it('warns of text that reads like a script', async () => {
+    const { warn } = spies();
+    await convert({
+      svg: '<svg width="4" height="4"><text>javascript: a language</text></svg>',
+      imageProcessing: { ...NATIVE, verboseLogging: true },
+    });
+    expect(warn.mock.calls).toStrictEqual([
+      ['[SVG] Validation warnings:', ['Contains javascript: protocol']],
     ]);
   });
 

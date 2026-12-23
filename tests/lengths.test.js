@@ -163,6 +163,12 @@ describe('margin', () => {
     }
   );
 
+  it('writes a percentage as that many twips', async () => {
+    await expect(paragraph({ css: 'margin: 50%', name: 'w:ind' })).resolves.toStrictEqual([
+      'ind[left=50 right=50]',
+    ]);
+  });
+
   it.each([
     { css: 'margin-left: 10px', expected: 'ind[left=150]' },
     { css: 'margin-right: 10px', expected: 'ind[right=150]' },
@@ -258,6 +264,7 @@ describe('table lengths', () => {
     { width: '50%', columns: [3750, 3750] },
     { width: 'auto', columns: [3750, 3750] },
     { width: '900px', columns: [13500, 0] },
+    { width: '7500twips', columns: [3750, 3750] },
   ])('a fixed table 500px wide with a first column of $width', async ({ width, columns }) => {
     const { body } = await render({
       html: `<table style="table-layout: fixed; width: 500px"><colgroup><col style="width: ${width}"><col></colgroup><tr><td>a</td><td>b</td></tr></table>`,
@@ -266,6 +273,40 @@ describe('table lengths', () => {
     expect(
       descendants(body, 'w:gridCol').map(({ attributes }) => Number(attributes['w:w']))
     ).toStrictEqual(columns);
+  });
+});
+
+describe('a <col> with a width attribute', () => {
+  const grid = async (width) => {
+    const { body } = await render({
+      html: `<table style="table-layout: fixed; width: ${width}"><colgroup><col width="100"><col width="100px"><col></colgroup><tr><td>a</td><td>b</td><td>c</td></tr></table>`,
+      options: { browserLayout: true },
+    });
+    return briefs(body, 'w:tblGrid');
+  };
+
+  it.each([
+    { width: '400px', left: 3000 },
+    { width: '100px', left: 0 },
+  ])('leaves the rest of $width to the others', async ({ width, left }) => {
+    await expect(grid(width)).resolves.toStrictEqual([
+      `tblGrid{gridCol[w=1500] gridCol[w=1500] gridCol[w=${left}]}`,
+    ]);
+  });
+
+  it('keeps to the columns it was given when a row has more', async () => {
+    const { body } = await render({
+      html: '<table style="table-layout: fixed; width: 400px"><colgroup><col width="100"></colgroup><tr><td>a</td><td rowspan="2" colspan="2">b</td></tr><tr><td>c</td></tr></table>',
+      options: { browserLayout: true },
+    });
+    expect(briefs(body, 'w:gridCol')).toStrictEqual(['gridCol[w=1500]']);
+    expect(briefs(body, 'w:tcPr')).toStrictEqual([
+      'tcPr{tcW[w=1500 type=dxa]}',
+      // Half of the 8640 twips between the margins.
+      'tcPr{tcW[w=4320 type=dxa] gridSpan[val=2] vMerge[val=restart]}',
+      'tcPr{tcW[w=1500 type=dxa]}',
+      'tcPr{gridSpan[val=2] vMerge[val=continue]}',
+    ]);
   });
 });
 

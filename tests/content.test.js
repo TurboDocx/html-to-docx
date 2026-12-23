@@ -117,6 +117,95 @@ describe('inline styles of a paragraph', () => {
   });
 });
 
+describe('markers of browserLayout', () => {
+  it('reads the text in a page field, however deep', async () => {
+    const html = '<p><span data-field="page">x<b>y</b></span></p>';
+    await expect(convert({ html, name: 'w:t' })).resolves.toStrictEqual(['t"x"', 't"y"']);
+    await expect(
+      convert({ html, options: { browserLayout: true }, name: 'w:t' })
+    ).resolves.toStrictEqual(['t"xy"']);
+  });
+
+  it.each([
+    { wrap: 'data-wrap="left"', side: 'left', distances: [0, 180, 180] },
+    { wrap: 'data-wrap="left" data-wrap-gap="0"', side: 'left', distances: [0, 0, 0] },
+    { wrap: 'data-wrap="right" data-wrap-gap="x"', side: 'right', distances: [180, 0, 180] },
+    { wrap: 'data-wrap="right" data-wrap-gap="-5"', side: 'right', distances: [180, 0, 180] },
+    { wrap: 'data-wrap="right" data-wrap-gap="100"', side: 'right', distances: [720, 0, 720] },
+  ])('wraps text around a table: $wrap', async ({ wrap, side, distances }) => {
+    const { body } = await render({
+      html: `<table ${wrap}><tr><td>a</td></tr></table>`,
+      options: { browserLayout: true },
+    });
+    const [{ attributes }] = descendants(body, 'w:tblpPr');
+    expect(attributes['w:tblpXSpec']).toBe(side);
+    expect(
+      ['left', 'right', 'bottom'].map((edge) => Number(attributes[`w:${edge}FromText`]))
+    ).toStrictEqual(distances);
+  });
+});
+
+describe('text decoration', () => {
+  it.each([
+    { css: 'text-decoration: underline line-through', run: 'strike[val=true] u[val=single]' },
+    { css: 'text-decoration-line: line-through', run: 'strike[val=true]' },
+    { css: 'text-decoration-line: none', run: '' },
+    { css: 'text-decoration: blink', run: '' },
+  ])('$css', async ({ css, run }) => {
+    const { body } = await render({
+      html: `<p style="${css}">a</p>`,
+      options: { browserLayout: true },
+    });
+    const [{ children }] = descendants(body, 'w:rPr');
+    expect(children.map((node) => brief(node)).join(' ')).toBe(run);
+  });
+});
+
+describe('a border or padding it cannot read', () => {
+  it.each([
+    { css: 'border: 1px solid nocolor', borders: 'single sz=6 space=1 color=auto' },
+    { css: 'border: 1px solid red', borders: 'single sz=6 space=1 color=FF0000' },
+  ])('of a paragraph: $css', async ({ css, borders }) => {
+    await expect(
+      convert({
+        html: `<p style="${css}">a</p>`,
+        options: { browserLayout: true },
+        name: 'w:pBdr',
+      })
+    ).resolves.toStrictEqual([
+      `pBdr{${['top', 'left', 'bottom', 'right']
+        .map((side) => `${side}[val=${borders}]`)
+        .join(' ')}}`,
+    ]);
+  });
+
+  it.each(['border: 1px', 'border: 0 solid', 'border: none'])(
+    'draws nothing around a paragraph with %s',
+    async (css) => {
+      await expect(
+        convert({
+          html: `<p style="${css}">a</p>`,
+          options: { browserLayout: true },
+          name: 'w:pBdr',
+        })
+      ).resolves.toStrictEqual([]);
+    }
+  );
+
+  it.each(['padding-left: x', 'padding: 1px x', 'padding: 1px 2px 3px 4px 5px'])(
+    'leaves the margins of a cell alone with %s',
+    async (css) => {
+      await expect(
+        convert({
+          html: `<table><tr><td style="${css}">a</td></tr></table>`,
+          options: { browserLayout: true },
+          name: 'w:tcMar',
+        })
+      ).resolves.toStrictEqual([]);
+    }
+  );
+});
+
 describe('blocks', () => {
   const EMPTY = `p{${PLAIN} r{rPr}}`;
 
@@ -370,6 +459,10 @@ describe('table properties', () => {
       { attributes: 'align="bogus"', properties: `${MARGINS} jc[val=center]` },
       { attributes: 'style="text-align: right"', properties: `${MARGINS} jc[val=center]` },
       { attributes: 'style="border-collapse: collapse"', properties: `${MARGINS} jc[val=center]` },
+      {
+        attributes: 'style="border: x"',
+        properties: `${MARGINS} jc[val=center]`,
+      },
       { attributes: 'cellpadding="5" cellspacing="4"', properties: `${MARGINS} jc[val=center]` },
     ])
   )('$layout: <table $attributes>', async ({ attributes, properties, layoutOptions }) => {
@@ -380,6 +473,16 @@ describe('table properties', () => {
         name: 'w:tblPr',
       })
     ).resolves.toStrictEqual([`tblPr{${properties}}`]);
+  });
+
+  it('aligns the text of the cells with text-align on the table', async () => {
+    const cell = (align) =>
+      convert({
+        html: `<table style="text-align: ${align}"><tr><td>a</td></tr></table>`,
+        name: 'w:jc',
+      });
+    await expect(cell('right')).resolves.toStrictEqual(['jc[val=center]', 'jc[val=right]']);
+    await expect(cell('inherit')).resolves.toStrictEqual(['jc[val=center]']);
   });
 
   it('takes the colour of a border="1" from the options', async () => {
