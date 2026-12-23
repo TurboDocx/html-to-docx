@@ -47,6 +47,15 @@ describe('pageSize and margins', () => {
     ).resolves.toStrictEqual(DEFAULTS);
   });
 
+  // The defaults it falls back on are each other's: a page of the default size comes out sideways.
+  it.each([
+    { pageSize: {}, width: '15840', height: '12240' },
+    { pageSize: { width: 10000 }, width: '10000', height: '12240' },
+    { pageSize: { height: 10000 }, width: '15840', height: '10000' },
+  ])('fills in what is missing from $pageSize', async ({ pageSize, width, height }) => {
+    await expect(sectionOf({ pageSize })).resolves.toMatchObject({ width, height });
+  });
+
   it.each([null, 'A4', 7])('takes the defaults for a pageSize or margins of %p', async (value) => {
     await expect(sectionOf({ pageSize: value, margins: value })).resolves.toStrictEqual(DEFAULTS);
   });

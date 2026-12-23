@@ -35,6 +35,9 @@ export const PREFIXES = {
   'urn:schemas-microsoft-com:vml': 'v',
   'urn:schemas-microsoft-com:office:office': 'o',
   'http://www.w3.org/XML/1998/namespace': 'xml',
+  'http://schemas.openxmlformats.org/package/2006/metadata/core-properties': 'cp',
+  'http://purl.org/dc/elements/1.1/': 'dc',
+  'http://purl.org/dc/terms/': 'dcterms',
 };
 const XMLNS = 'http://www.w3.org/2000/xmlns/';
 const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';

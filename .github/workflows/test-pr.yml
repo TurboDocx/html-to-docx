@@ -6,12 +6,12 @@ name: Test Pull Request
 on:
   pull_request:
     branches:
-      - main      # Run tests on PRs targeting main branch
-      - develop   # Run tests on PRs targeting develop branch
+      - main # Run tests on PRs targeting main branch
+      - develop # Run tests on PRs targeting develop branch
   push:
     branches:
-      - main      # Run tests on direct pushes to main
-      - develop   # Run tests on direct pushes to develop
+      - main # Run tests on direct pushes to main
+      - develop # Run tests on direct pushes to develop
 
 jobs:
   test:
@@ -26,12 +26,41 @@ jobs:
           node-version: 24
 
       - name: Install dependencies
-        run: npm ci  # Clean install to ensure reproducible builds
+        run: npm ci # Clean install to ensure reproducible builds
 
       - name: Run all tests
         # Runs: Jest once, with coverage (fails under the thresholds in jest.config.js), then the Node,
         # heading styles and TypeScript examples on the build
         run: npm run test:all
+
+  render:
+    # The suites that draw a document with LibreOffice and look at the page. They skip themselves
+    # everywhere else, so this is the one place they run.
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install LibreOffice and Ghostscript
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libreoffice-writer ghostscript
+          # The suites skip without them: fail here instead.
+          soffice --version
+          gs --version
+
+      - name: Render documents
+        run: npx jest libreoffice
+        env:
+          RENDER_TESTS: '1'
 
   lint:
     runs-on: ubuntu-latest

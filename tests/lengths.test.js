@@ -294,6 +294,22 @@ describe('a <col> with a width attribute', () => {
     ]);
   });
 
+  it('gives what rounding leaves over to the last column', async () => {
+    const column = '<col style="width: 33.33%">';
+    const { body } = await render({
+      html: `<table style="table-layout: fixed; width: 333.33px"><colgroup>${column.repeat(
+        3
+      )}</colgroup><tr><td>a</td><td>b</td><td>c</td></tr></table>`,
+      options: { browserLayout: true },
+    });
+    // 5000 twips, of which a third is 1666.5.
+    expect(briefs(body, 'w:gridCol')).toStrictEqual([
+      'gridCol[w=1667]',
+      'gridCol[w=1667]',
+      'gridCol[w=1666]',
+    ]);
+  });
+
   it('keeps to the columns it was given when a row has more', async () => {
     const { body } = await render({
       html: '<table style="table-layout: fixed; width: 400px"><colgroup><col width="100"></colgroup><tr><td>a</td><td rowspan="2" colspan="2">b</td></tr><tr><td>c</td></tr></table>',
