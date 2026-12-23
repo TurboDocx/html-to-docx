@@ -491,8 +491,9 @@ How it resolves:
   (id > class/attribute > type), with source order breaking ties.
 - **Inline wins:** an element's own inline `style` attribute always overrides a
   matching stylesheet rule, so existing inline styles keep working unchanged.
-- **Embedded `<style>` tags:** `<style>` blocks inside your HTML are honored and
-  removed from the output, so their CSS text never renders as document content.
+- **Embedded `<style>` tags:** with the `css` option or `browserLayout: true`,
+  `<style>` blocks inside your HTML are honored and removed from the output.
+  Without either, they are ignored as before.
 - **Applies everywhere:** the stylesheet is applied to the content, header, and
   footer HTML.
 - **Supported properties:** any CSS property this library already understands

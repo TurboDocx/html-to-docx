@@ -236,7 +236,6 @@ class DocxDocument {
   constructor(properties) {
     this.zip = properties.zip;
     this.htmlString = properties.htmlString;
-    this.css = properties.css || null;
     this.orientation = properties.orientation;
     this.pageSize = properties.pageSize || defaultDocumentOptions.pageSize;
     this.deterministicIds = properties.deterministicIds || false;
@@ -300,6 +299,7 @@ class DocxDocument {
     this.tableCellHeadings = Boolean(properties.table && properties.table.cellHeadings);
     // The document editor's layout rules (image caps, exact px borders, cell boxes); stock output when off.
     this.browserLayout = Boolean(properties.browserLayout);
+    this.parserOptions = { css: properties.css, browserLayout: this.browserLayout };
     // The fonts of the checklist checkboxes and of the symbol bullets (browserLayout only).
     this.symbolFont = {
       checkbox:

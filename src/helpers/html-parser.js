@@ -374,7 +374,10 @@ function convertHTML(options, html) {
   // Fold any attached stylesheet (opts.css) and embedded <style> tags into each
   // element's inline `style` before building the VDOM. Resilient by design: a
   // malformed sheet or unsupported selector never throws.
-  applyStylesheet({ dom: tags, css: opts.css, logger: opts.cssLogger });
+  // Embedded <style> tags alone need browserLayout, so that existing documents do not change.
+  if (opts.css || opts.browserLayout) {
+    applyStylesheet({ dom: tags, css: opts.css });
+  }
 
   let convertedHTML;
   if (tags.length === 0) {

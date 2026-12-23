@@ -41,7 +41,7 @@ function nextPartName({ docxDocument, type }) {
  * document's last one.
  */
 async function addSectionPart({ docxDocument, zip, type, htmlString, section }) {
-  const vTree = convertHTML(htmlString);
+  const vTree = convertHTML(docxDocument.parserOptions, htmlString);
   const isHeader = type === 'header';
 
   const { availableDocumentSpace, availableDocumentHeight } = docxDocument;
@@ -133,7 +133,7 @@ async function addFilesToContainer(
   });
 
   if (docxDocument.header && headerHTMLString) {
-    const vTree = convertHTML({ css: docxDocument.css }, headerHTMLString);
+    const vTree = convertHTML(docxDocument.parserOptions, headerHTMLString);
 
     docxDocument.relationshipFilename = nextPartName({ docxDocument, type: 'header' });
     const { headerId, headerXML } = await docxDocument.generateHeaderXML(vTree);
@@ -154,7 +154,7 @@ async function addFilesToContainer(
     docxDocument.headerObjects.push({ headerId, relationshipId, type: docxDocument.headerType });
   }
   if (docxDocument.footer && footerHTMLString) {
-    const vTree = convertHTML({ css: docxDocument.css }, footerHTMLString);
+    const vTree = convertHTML(docxDocument.parserOptions, footerHTMLString);
 
     docxDocument.relationshipFilename = nextPartName({ docxDocument, type: 'footer' });
     const { footerId, footerXML } = await docxDocument.generateFooterXML(vTree);

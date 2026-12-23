@@ -134,7 +134,8 @@ declare namespace HTMLtoDOCX {
          * Selectors (type, class, id, descendant, grouped, etc.) are resolved
          * with standard specificity and folded into each element's inline
          * style; an element's own inline `style` always wins. Embedded
-         * `<style>` tags in the HTML are honored too. `!important`, at-rules,
+         * `<style>` tags in the HTML are honored too, with this option or
+         * browserLayout. `!important`, at-rules,
          * and external `<link>` stylesheets are not supported.
          */
         css?: string;
