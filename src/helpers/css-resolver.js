@@ -187,10 +187,9 @@ function collectRules(cssText) {
  * @param {Object} params
  * @param {(Object|Object[])} params.dom - htmlparser2/domhandler DOM (node or node array)
  * @param {string} [params.css] - attached stylesheet text
- * @param {Function} [params.logger] - optional `(message) => void` for skipped selectors
  * @returns {void}
  */
-export function applyStylesheet({ dom, css = '', logger } = {}) {
+export function applyStylesheet({ dom, css = '' } = {}) {
   if (!dom) return;
 
   const embeddedCss = extractAndStripStyleTags({ dom });
@@ -209,9 +208,7 @@ export function applyStylesheet({ dom, css = '', logger } = {}) {
       try {
         elements = selectAll(selector.text, dom);
       } catch (error) {
-        if (typeof logger === 'function') {
-          logger(`[css] skipping unsupported selector "${selector.text}": ${error.message}`);
-        }
+        // A selector css-select does not know is skipped, as a browser skips an invalid rule.
         return;
       }
 
