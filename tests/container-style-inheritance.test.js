@@ -12,8 +12,11 @@
 import HTMLtoDOCX from '../index';
 import { parseDOCX } from './helpers/docx-assertions';
 
-async function bodyXml(html, options = { browserLayout: true }) {
-  const buf = await HTMLtoDOCX(html, null, { deterministicIds: true, ...options });
+async function bodyXml(html, options = undefined) {
+  const buf = await HTMLtoDOCX(html, null, {
+    deterministicIds: true,
+    ...(options ?? { browserLayout: true }),
+  });
   const { xml } = await parseDOCX(buf);
   return xml;
 }
@@ -260,7 +263,8 @@ describe('Container style inheritance (issue #268)', () => {
       '40',
     ],
   ])('resolves a nested font-size: %s', async (_name, html, size) => {
-    expect(sizeOf(runsWithText(await bodyXml(html), 'T')[0])).toBe(size);
+    const [run] = runsWithText(await bodyXml(html), 'T');
+    expect(sizeOf(run)).toBe(size);
   });
 
   test('a page section and a <figure> cascade to their content', async () => {
@@ -278,6 +282,7 @@ describe('Container style inheritance (issue #268)', () => {
   test('changes nothing without browserLayout', async () => {
     const plain = '<div><h1>T</h1>bare<table><tr><td>C</td></tr></table></div>';
     const styled = plain.replace('<div>', '<div style="color: red; font-size: 2em">');
-    await expect(bodyXml(styled, {})).resolves.toBe(await bodyXml(plain, {}));
+    const plainXml = await bodyXml(plain, {});
+    await expect(bodyXml(styled, {})).resolves.toBe(plainXml);
   });
 });

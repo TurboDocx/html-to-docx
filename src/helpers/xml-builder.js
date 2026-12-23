@@ -536,6 +536,38 @@ const resolveFontSize = ({ fontSizeString, docxDocumentInstance, inheritedFontSi
   return resolvedFontSize > 0 ? Math.round(resolvedFontSize) : undefined;
 };
 
+// Cascades a container's inheritable text styles onto its children, as CSS does. browserLayout
+// only: 1.23.3 dropped them. Font sizes become absolute on the way down, so that an em or a
+// percentage scales the size of the element it is in, once.
+const cascadeStyles = ({ parentVNode, childVNodes, docxDocumentInstance }) => {
+  const inherited = pickInheritedStyles(parentVNode.properties && parentVNode.properties.style);
+  if (!inherited || !layoutOf(docxDocumentInstance).browserLayout) return;
+
+  const inheritedFontSize = resolveFontSize({
+    fontSizeString: inherited['font-size'],
+    docxDocumentInstance,
+  });
+  if (inheritedFontSize) {
+    inherited['font-size'] = `${inheritedFontSize / 2}pt`;
+  }
+
+  childVNodes
+    .filter((childVNode) => isVNode(childVNode))
+    .forEach((vNode) => {
+      const ownStyle = vNode.properties && vNode.properties.style;
+      if (inheritedFontSize && ownStyle && ownStyle['font-size']) {
+        const [, percentage] = String(ownStyle['font-size']).match(/^\s*([\d.]+)%\s*$/) || [];
+        const ownFontSize = resolveFontSize({
+          fontSizeString: percentage ? `${percentage / 100}em` : ownStyle['font-size'],
+          docxDocumentInstance,
+          inheritedFontSize,
+        });
+        ownStyle['font-size'] = `${(ownFontSize || inheritedFontSize) / 2}pt`;
+      }
+      applyInheritedStyles({ vNode, inherited });
+    });
+};
+
 // eslint-disable-next-line eslint-js/consistent-return
 const fixupRowHeight = (rowHeightString, parentHeight = 0) => {
   if (pointRegex.test(rowHeightString)) {
@@ -5433,17 +5465,14 @@ const buildTable = async (vNode, attributes, docxDocumentInstance) => {
   const tablePropertiesFragment = buildTableProperties(modifiedAttributes);
   tableFragment.import(tablePropertiesFragment);
 
-  // Cascade the table's inheritable styles (its own, or ones it inherited from a
-  // container) onto its rows; buildTableRow already passes row styles to cells.
-  const tableInheritedStyles = pickInheritedStyles(vNode.properties && vNode.properties.style);
-  if (tableInheritedStyles && vNodeHasChildren(vNode)) {
-    vNode.children.forEach((childVNode) => {
-      const rows = ['thead', 'tbody'].includes(childVNode.tagName)
-        ? childVNode.children || []
-        : [childVNode];
-      rows
-        .filter((rowVNode) => rowVNode.tagName === 'tr')
-        .forEach((rowVNode) => applyInheritedStyles(rowVNode, tableInheritedStyles));
+  // buildTableRow passes a row's styles on to its cells.
+  if (vNodeHasChildren(vNode)) {
+    cascadeStyles({
+      parentVNode: vNode,
+      childVNodes: vNode.children.flatMap((childVNode) =>
+        ['thead', 'tbody', 'tfoot'].includes(childVNode.tagName) ? childVNode.children : childVNode
+      ),
+      docxDocumentInstance,
     });
   }
 
@@ -5993,6 +6022,7 @@ const buildDrawing = (inlineOrAnchored = false, graphicType, attributes) => {
 
 export {
   buildParagraph,
+  cascadeStyles,
   buildTable,
   buildNumberingInstances,
   buildLineBreak,

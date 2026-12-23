@@ -8,6 +8,7 @@ const INHERITED_STYLE_KEYS = [
   'color',
   'font-family',
   'font-size',
+  'font-style',
   'font-weight',
   'line-height',
   'text-align',
@@ -45,13 +46,12 @@ export const pickInheritedStyles = (style) => {
 // and tag defaults (see TAG_DEFAULT_STYLE_KEYS) are not overridden. Mutating is
 // safe because each render parses its HTML into a fresh tree; a new style
 // object is assigned rather than editing a possibly shared one.
-export const applyInheritedStyles = (vNode, inherited) => {
-  if (!inherited || !isVNode(vNode)) return vNode;
+export const applyInheritedStyles = ({ vNode, inherited }) => {
+  if (!isVNode(vNode)) return;
   const blocked = TAG_DEFAULT_STYLE_KEYS[vNode.tagName] || [];
   const applicable = Object.fromEntries(
     Object.entries(inherited).filter(([key]) => !blocked.includes(key))
   );
-  if (!vNode.properties) vNode.properties = {};
+  vNode.properties ||= {};
   vNode.properties.style = { ...applicable, ...vNode.properties.style };
-  return vNode;
 };

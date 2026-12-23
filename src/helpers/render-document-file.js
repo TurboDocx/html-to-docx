@@ -12,7 +12,7 @@ import { defaultDocumentOptions, documentFileName } from '../constants';
 import { buildImage } from '../utils/image';
 import { vNodeHasChildren } from '../utils/vnode';
 import { buildSVGElement } from '../utils/svg';
-import { applyInheritedStyles, pickInheritedStyles } from '../utils/style';
+import { pickInheritedStyles } from '../utils/style';
 
 const LRUCache = lruCache.default || lruCache.LRUCache || lruCache; // Support both ESM and CommonJS imports
 
@@ -558,18 +558,20 @@ export const buildList = async (vNode, docxDocumentInstance, xmlFragment) => {
   return listElements;
 };
 
-// Returns the children of a container vNode (e.g. a wrapping <div>) with the
-// container's inheritable styles cascaded onto them (issue #268). Element
-// children are updated in place (see applyInheritedStyles); bare text is
-// wrapped in a new <p> carrying the inherited styles so its runs pick them up.
-const inheritContainerStyles = (vNode) => {
-  const inherited = pickInheritedStyles(vNode.properties && vNode.properties.style);
-  if (!inherited) return vNode.children;
-  return vNode.children.map((child) =>
-    isVText(child)
-      ? new VNode('p', { style: { ...inherited } }, [child])
-      : applyInheritedStyles(child, inherited)
+// A container's children, with its inheritable styles cascaded onto them (issue #268). Bare text
+// has no style of its own, so it is wrapped in a <p> that carries the inherited ones.
+const inheritContainerStyles = ({ vNode, docxDocumentInstance }) => {
+  if (
+    !docxDocumentInstance.browserLayout ||
+    !pickInheritedStyles(vNode.properties && vNode.properties.style)
+  ) {
+    return vNode.children;
+  }
+  const children = vNode.children.map((child) =>
+    isVText(child) ? new VNode('p', { style: {} }, [child]) : child
   );
+  xmlBuilder.cascadeStyles({ parentVNode: vNode, childVNodes: children, docxDocumentInstance });
+  return children;
 };
 
 // A table normally gets a blank paragraph after it, because two tables in a
@@ -653,12 +655,13 @@ async function findXMLEquivalent(docxDocumentInstance, vNode, xmlFragment, image
       docxDocumentInstance.availableDocumentHeight = section.availableDocumentHeight;
       try {
         if (vNodeHasChildren(vNode)) {
+          const children = inheritContainerStyles({ vNode, docxDocumentInstance });
           // eslint-disable-next-line no-plusplus
-          for (let index = 0; index < vNode.children.length; index++) {
+          for (let index = 0; index < children.length; index++) {
             // eslint-disable-next-line no-use-before-define
             await convertVTreeToXML(
               docxDocumentInstance,
-              vNode.children[index],
+              children[index],
               xmlFragment,
               imageOptions
             );
@@ -714,7 +717,7 @@ async function findXMLEquivalent(docxDocumentInstance, vNode, xmlFragment, image
 
       // Process children normally (no content loss)
       if (vNodeHasChildren(vNode)) {
-        const children = inheritContainerStyles(vNode);
+        const children = inheritContainerStyles({ vNode, docxDocumentInstance });
         // eslint-disable-next-line no-plusplus
         for (let index = 0; index < children.length; index++) {
           const childVNode = children[index];
@@ -779,9 +782,10 @@ async function findXMLEquivalent(docxDocumentInstance, vNode, xmlFragment, image
       return;
     case 'figure':
       if (vNodeHasChildren(vNode)) {
+        const children = inheritContainerStyles({ vNode, docxDocumentInstance });
         // eslint-disable-next-line no-plusplus
-        for (let index = 0; index < vNode.children.length; index++) {
-          const childVNode = vNode.children[index];
+        for (let index = 0; index < children.length; index++) {
+          const childVNode = children[index];
           if (childVNode.tagName === 'table') {
             const tableFragment = await xmlBuilder.buildTable(
               childVNode,
@@ -878,7 +882,7 @@ async function findXMLEquivalent(docxDocumentInstance, vNode, xmlFragment, image
       return;
   }
   if (vNodeHasChildren(vNode)) {
-    const children = inheritContainerStyles(vNode);
+    const children = inheritContainerStyles({ vNode, docxDocumentInstance });
     // eslint-disable-next-line no-plusplus
     for (let index = 0; index < children.length; index++) {
       const childVNode = children[index];
