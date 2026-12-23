@@ -7,8 +7,10 @@
 import HTMLtoDOCX from '../index';
 import { parseDOCX } from './helpers/docx-assertions';
 
-const documentXml = async (html, options) =>
-  (await parseDOCX(await HTMLtoDOCX(html, null, options))).xml;
+const documentXml = async (html, options) => {
+  const { xml } = await parseDOCX(await HTMLtoDOCX(html, null, options));
+  return xml;
+};
 
 const SPAN = '<p><span style="font-family: Consolas">x = 1 # 注释</span></p>';
 
