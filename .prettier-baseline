@@ -9,7 +9,6 @@ coverage/
 .github/scripts/update-contributors.js
 example/example-alignments.js
 example/example-svg.js
-jest.config.js
 rollup.config.js
 scripts/diff-docx.js
 scripts/postinstall.js

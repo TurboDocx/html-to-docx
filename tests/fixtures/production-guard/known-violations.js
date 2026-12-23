@@ -136,6 +136,11 @@ const knownViolations = [
     html: '<ul><li><p>a</p><blockquote>b</blockquote></li></ul>',
   },
   {
+    rule: 'unexpected w:p > w:br',
+    where: 'src/helpers/xml-builder.js buildRun (a <br> in <strong>, <pre>... #275)',
+    html: '<p><strong>a<br>b</strong></p>',
+  },
+  {
     rule: 'missing w:tbl > w:tblGrid',
     where: 'src/helpers/xml-builder.js buildTable (no row to read the grid from)',
     html: '<table></table>',
