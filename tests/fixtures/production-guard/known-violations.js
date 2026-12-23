@@ -9,6 +9,29 @@ const table = (attributes, cell = '') => `<table ${attributes}><tr><td ${cell}>a
 
 const knownViolations = [
   {
+    rule: 'no content type for .gif',
+    where:
+      'src/schemas/content-types.js (only jpeg, png and svg are declared: gif, jpg, bmp, tiff and webp pictures are not)',
+    html: '<p><img src="data:image/gif;base64,R0lGODlhAQABAAAAACw="></p>',
+  },
+  {
+    rule: 'no content type for .jpg',
+    where: 'src/schemas/content-types.js (a data URL that says image/jpg)',
+    html: '<p><img src="data:image/jpg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/wAARCAABAAEDASIAAhEBAxEB/9k="></p>',
+  },
+  {
+    rule: 'order w:sectPr > w:lnNumType',
+    where: 'src/docx-document.js generateDocumentXML (w:titlePg is written before it)',
+    html: '<p>a</p>',
+    options: { header: true, skipFirstHeaderFooter: true, lineNumber: true },
+  },
+  {
+    rule: 'value w:tcBorders@w:color',
+    where:
+      "src/helpers/xml-builder.js fixupTableCellBorder 'border-color' (the CSS colour as it stands)",
+    html: '<table><tr><td>a</td><td>b</td></tr><tr><td style="border: 1px solid; border-color: red">c</td><td>d</td></tr></table>',
+  },
+  {
     rule: 'order w:sectPr > w:headerReference',
     where: 'src/docx-document.js generateSectionReferenceXML (appended after w:pgMar)',
     html: '<p>a</p>',
@@ -30,7 +53,7 @@ const knownViolations = [
     rule: 'order w:tblPr > w:tblW',
     where:
       'src/helpers/xml-builder.js buildTableProperties (sorted only with an indent or a layout)',
-    html: '<table><tr><td><table style="width: 200px"><tr><td>a</td></tr></table></td></tr></table>',
+    html: table('border="1" style="width: 200px"'),
   },
   {
     rule: 'order w:tblCellMar > w:left',
