@@ -29,7 +29,8 @@ jobs:
         run: npm ci  # Clean install to ensure reproducible builds
 
       - name: Run all tests
-        # Runs: unit tests (Jest), integration tests, heading styles examples, and TypeScript tests
+        # Runs: Jest once, with coverage (fails under the thresholds in jest.config.js), then the Node,
+        # heading styles and TypeScript examples on the build
         run: npm run test:all
 
   lint:
