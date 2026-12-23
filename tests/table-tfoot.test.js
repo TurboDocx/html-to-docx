@@ -114,4 +114,29 @@ describe('Table <tfoot> rendering', () => {
     const gridCount = (doc.match(/<w:tblGrid>/g) || []).length;
     expect(gridCount).toBe(1);
   });
+
+  test('a footer-only table gets one grid column per footer cell', async () => {
+    const doc = await getDocumentXml(
+      '<table border="1"><tfoot><tr><td>F1</td><td>F2</td><td>F3</td></tr></tfoot></table>'
+    );
+    const grid = doc.match(/<w:tblGrid>[\s\S]*?<\/w:tblGrid>/g);
+    expect(grid).toHaveLength(1);
+    expect(grid[0].match(/<w:gridCol /g)).toHaveLength(3);
+  });
+
+  test('a footer after bare <tr> rows closes the table', async () => {
+    const doc = await getDocumentXml(
+      '<table border="1"><tr><td>BODYROW</td></tr><tfoot><tr><td>FOOTROW</td></tr></tfoot></table>'
+    );
+    expect(doc.match(/<w:tr>/g)).toHaveLength(2);
+    expect(doc.match(/<w:tblGrid>/g)).toHaveLength(1);
+    expect(indexOf(doc, 'BODYROW')).toBeLessThan(indexOf(doc, 'FOOTROW'));
+  });
+
+  test('an empty <tfoot> adds no row', async () => {
+    const doc = await getDocumentXml(
+      '<table border="1"><tbody><tr><td>only</td></tr></tbody><tfoot></tfoot></table>'
+    );
+    expect(doc.match(/<w:tr>/g)).toHaveLength(1);
+  });
 });
