@@ -35,7 +35,7 @@ describe('Table <tfoot> rendering', () => {
       </table>
     `;
     const doc = await getDocumentXml(html);
-    const gridCount = (doc.match(/<w:tblGrid>/g) || []).length;
+    const gridCount = doc.match(/<w:tblGrid>/g).length;
     expect(gridCount).toBe(1);
     // grid must precede every row
     expect(indexOf(doc, '<w:tblGrid>')).toBeLessThan(indexOf(doc, '<w:tr>'));
@@ -57,7 +57,7 @@ describe('Table <tfoot> rendering', () => {
     const doc = await getDocumentXml(html);
     // Expected vMerge markers: 1 restart (RS) + 1 continue (b2 row). The tfoot
     // row must add none. Shared rowSpanMap would inject a 3rd into the footer.
-    const vMergeCount = (doc.match(/vMerge/g) || []).length;
+    const vMergeCount = doc.match(/vMerge/g).length;
     expect(vMergeCount).toBe(2);
     expect(doc).toContain('f1');
   });
@@ -71,13 +71,11 @@ describe('Table <tfoot> rendering', () => {
       </table>
     `;
     const doc = await getDocumentXml(html);
-    const rows = doc.match(/<w:tr>[\s\S]*?<\/w:tr>/g) || [];
+    const rows = doc.match(/<w:tr>[\s\S]*?<\/w:tr>/g);
     const footRow = rows.find((r) => /FOOT/.test(r));
-    const topSz = (footRow.match(/<w:top[^/]*w:sz="(\d+)"/) || [])[1] || null;
-    const botSz = (footRow.match(/<w:bottom[^/]*w:sz="(\d+)"/) || [])[1] || null;
     // tfoot is the bottom of the table: bottom border forced, top NOT forced.
-    expect(topSz).toBeNull();
-    expect(botSz).toBe('48');
+    expect(footRow).not.toMatch(/<w:top[^/]*w:sz=/);
+    expect(footRow).toMatch(/<w:bottom[^/]*w:sz="48"/);
   });
 
   test('tfoot rendered at the bottom even when it precedes tbody in source', async () => {
@@ -112,7 +110,7 @@ describe('Table <tfoot> rendering', () => {
       </table>
     `;
     const doc = await getDocumentXml(html);
-    const gridCount = (doc.match(/<w:tblGrid>/g) || []).length;
+    const gridCount = doc.match(/<w:tblGrid>/g).length;
     expect(gridCount).toBe(1);
   });
 
