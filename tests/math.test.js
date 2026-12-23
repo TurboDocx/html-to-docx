@@ -235,4 +235,56 @@ describe('MathML support', () => {
       expect(xml).toContain('<w:t xml:space="preserve">z</w:t>');
     });
   });
+
+  describe('hostile or unusual input', () => {
+    test('a comment that mentions <math> does not swallow the content after it', async () => {
+      const parsed = await convert(
+        `<p>one<!-- <math> --></p><p>two <math ${MATHML_NS}><mi>x</mi></math></p>`
+      );
+      const xml = bodyXml(parsed);
+      expect(xml).toContain('one');
+      expect(xml).toContain('two ');
+      expect(xml.match(/<m:oMath[\s>]/g)).toHaveLength(1);
+    });
+
+    test('an equation inside a comment is not exported', async () => {
+      const converter = jest.fn(stubConverter);
+      await convert(`<p>a<!-- <math ${MATHML_NS}><mi>x</mi></math> -->b</p>`, converter);
+      expect(converter).not.toHaveBeenCalled();
+    });
+
+    test.each(['0', '99'])(
+      'markup that imitates the internal placeholder is left alone (%s)',
+      async (index) => {
+        const converter = jest.fn(stubConverter);
+        const parsed = await convert(
+          `<p><span data-html-to-docx-math="${index}"></span>a <math ${MATHML_NS}><mi>x</mi></math></p>`,
+          converter
+        );
+        expect(converter).toHaveBeenCalledTimes(1);
+        expect(bodyXml(parsed)).not.toContain('undefined');
+      }
+    );
+
+    test('an unclosed <math> keeps the text before it', async () => {
+      const parsed = await convert(`<p>before</p><p><math ${MATHML_NS}><mi>x</mi></p>`);
+      expect(bodyXml(parsed)).toContain('before');
+    });
+
+    test('many unclosed <math> tags are scanned in linear time', async () => {
+      const started = performance.now();
+      await convert(`<p>x</p><!-- ${'<math '.repeat(200000)} -->${'<math '.repeat(20)}`);
+      expect(performance.now() - started).toBeLessThan(5000);
+    });
+
+    test('falls back to text when the converter returns more than one element', async () => {
+      const parsed = await convert(
+        `<p><math ${MATHML_NS}><mi>x</mi></math></p>`,
+        () => '<m:oMath><m:r><m:t>y</m:t></m:r></m:oMath><w:altChunk/>'
+      );
+      const xml = bodyXml(parsed);
+      expect(xml).not.toContain('altChunk');
+      expect(xml).toContain('<w:t xml:space="preserve">x</w:t>');
+    });
+  });
 });
