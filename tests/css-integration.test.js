@@ -124,10 +124,12 @@ describe('CSS stylesheet support - end to end', () => {
     });
     const zip = await JSZip.loadAsync(buffer);
     const parts = await Promise.all(
-      ['word/document.xml', 'word/header1.xml'].map((name) => zip.file(name).async('string'))
+      zip.file(/^word\/(document|header\d+)\.xml$/).map((file) => file.async('string'))
     );
+    const styledParts = parts.filter((xml) => />(Body|Section header)</.test(xml));
 
-    parts.forEach((xml) => expect(xml).toMatch(/<w:jc\b[^>]*val="center"/));
+    expect(styledParts).toHaveLength(2);
+    styledParts.forEach((xml) => expect(xml).toMatch(/<w:jc\b[^>]*val="center"/));
   });
 
   test('no css option leaves output unchanged (backward compatible)', async () => {

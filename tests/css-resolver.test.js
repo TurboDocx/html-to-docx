@@ -187,6 +187,14 @@ describe('CSS resolver - functional pseudo-class specificity', () => {
     expect(styleOf(findNode(vtree, 'p')).color).toBe('blue');
   });
 
+  test('a class named "where" still counts as a class', () => {
+    const vtree = convertHTML(
+      { css: '.where { color: blue; } p { color: red; }' },
+      '<p class="where">x</p>'
+    );
+    expect(styleOf(findNode(vtree, 'p')).color).toBe('blue');
+  });
+
   test('a functional pseudo-class argument does not inflate specificity', () => {
     // p.a has specificity (0,1,1). :where(p) must not be counted as (0,1,1)
     // by walking into its argument, otherwise it would tie and win on order.
