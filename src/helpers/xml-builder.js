@@ -5039,13 +5039,10 @@ const buildTableProperties = (attributes) => {
 };
 
 // A table's children in the order they render: <tfoot> goes last, wherever it is in the source.
-const tableChildrenInRenderOrder = (tableVNode) => {
-  const isFooter = (childVNode) => childVNode.tagName === 'tfoot';
-  return [
-    ...tableVNode.children.filter((childVNode) => !isFooter(childVNode)),
-    ...tableVNode.children.filter(isFooter),
-  ];
-};
+const tableChildrenInRenderOrder = (tableVNode) => [
+  ...tableVNode.children.filter((childVNode) => childVNode.tagName !== 'tfoot'),
+  ...tableVNode.children.filter((childVNode) => childVNode.tagName === 'tfoot'),
+];
 
 // The grid a table is laid over: its <col>s, or else its first row's cells and
 // their spans — as its <w:tblGrid> is built below.

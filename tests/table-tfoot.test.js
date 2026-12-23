@@ -1,5 +1,6 @@
-import HTMLtoDOCX from '../index.js';
 import JSZip from 'jszip';
+
+import HTMLtoDOCX from '../index';
 
 async function getDocumentXml(htmlString) {
   const buffer = await HTMLtoDOCX(htmlString, null, {});
