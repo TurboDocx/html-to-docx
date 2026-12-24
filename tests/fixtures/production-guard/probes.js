@@ -73,6 +73,7 @@ const pictures = {
 };
 
 const text = {
+  lineBreaksInline: '<p><strong>a<br>b</strong></p><pre>c<br>d</pre>',
   lineHeights:
     '<p style="line-height:1.5">a</p><p style="line-height:150%">b</p><p style="line-height:20px">c</p><p style="line-height:14pt">d</p><p style="line-height:2em">e</p><p style="line-height:1.5rem">f</p><p style="line-height:normal">g</p>',
   fontSizes:

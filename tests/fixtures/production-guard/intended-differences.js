@@ -19,6 +19,15 @@
  * An entry that no longer changes anything fails the suite: delete it, which is also what to do with
  * all of them when `h2d-prod` in package.json moves to a release that carries the changes.
  */
-const intendedDifferences = [];
+const intendedDifferences = [
+  {
+    reason:
+      'A line break in <strong>, <pre> and the like is in a run, the only place it is valid (#275)',
+    cases: ['browserLayout: lineBreaksInline'],
+    part: 'word/document.xml',
+    from: /^( {6})(<w:br w:type="textWrapping">)$/gm,
+    to: '$1<w:r>\n$1  $2',
+  },
+];
 
 export default intendedDifferences;
