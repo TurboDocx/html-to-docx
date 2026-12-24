@@ -76,9 +76,6 @@ differences", because a new release turns it red on every open pull request at o
 in one pull request; the others can merge meanwhile, since a stale entry does not weaken or fail the
 guard. Do not make that job a required check.
 
-Cases in `open-pull-requests.test.js` record what a named open pull request changes. The pull request
-updates or deletes its own case.
-
 ## When the structure check fails
 
 The message names the rule and the element. Fix the markup. `known-violations.js`, beside the intended

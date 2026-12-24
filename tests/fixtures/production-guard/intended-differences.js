@@ -34,14 +34,16 @@ const lineBreak = '        <w:br w:type="textWrapping">\n        <w:t xml:space=
 
 const preformattedExamples = {
   reason: 'With browserLayout, a newline in <pre> is a line break (#274)',
-  cases: [
-    'example/example-node.js#0 (browserLayout)',
-    'example/example-node.js#0 (every option)',
-    'example/example.js#0 (browserLayout)',
-    'example/example.js#0 (every option)',
-  ],
+  cases: /^example\/example(?:-node)?\.js#0 \((?:browserLayout|every option)\)$/,
   part: 'word/document.xml',
 };
+
+const containerStyles = {
+  reason: 'With browserLayout, text takes the text styles of the elements around it (#276)',
+  part: 'word/document.xml',
+};
+
+const inBothLayouts = (document) => [`${document} (browserLayout)`, `${document} (every option)`];
 
 const intendedDifferences = [
   { ...eastAsianFonts, part: 'word/document.xml' },
@@ -84,6 +86,50 @@ const intendedDifferences = [
     // The row of the body, and after it one like it for the footer.
     from: /^( {12})<w:tr>\n(?:\1 .*\n)*?\1 .*"bodyCol"\n(?! {12}<w:tr>)/gm,
     to: (row) => row + row.replace('bodyCol', 'footerCol'),
+  },
+  {
+    ...containerStyles,
+    cases: [
+      ...inBothLayouts('tests/html-parser.test.js#21'),
+      ...inBothLayouts('tests/html-parser.test.js#22'),
+    ],
+    from: /^( {6}<w:r>\n {8}<w:rPr>\n)(?= {8}<w:t xml:space="preserve">\n {10}"Styled"\n)/gm,
+    to: [
+      '        <w:rPr>',
+      '          <w:color w:val="ff0000">',
+      '          <w:sz w:val="24">',
+      '$1          <w:color w:val="ff0000">',
+      '          <w:sz w:val="24">',
+      '',
+    ].join('\n'),
+  },
+  {
+    ...containerStyles,
+    cases: inBothLayouts('tests/vtree-iteration.test.js#2'),
+    from: /(?<=^ {8}<w:rPr>\n)(?= {8}<w:t xml:space="preserve">\n {10}"Paragraph \d"\n)/gm,
+    to: '          <w:color w:val="ff0000">\n',
+  },
+  {
+    ...containerStyles,
+    cases: inBothLayouts('tests/vtree-iteration.test.js#8'),
+    from: /^( {6}<w:r>\n {8}<w:rPr>\n)(?= {8}<w:t xml:space="preserve">\n {10}"Child \d"\n)/gm,
+    to: [
+      '        <w:rPr>',
+      '          <w:rFonts w:ascii="Arial" w:hAnsi="Arial">',
+      '$1          <w:rFonts w:ascii="Arial" w:eastAsia="Arial" w:hAnsi="Arial">',
+      '',
+    ].join('\n'),
+  },
+  {
+    ...containerStyles,
+    // An item takes the font of the list item its list is in.
+    cases: preformattedExamples.cases,
+    from: /^( {10}<w:sz w:val="24">\n {6}<w:r>\n {8}<w:rPr>\n)(?= {10}<w:sz w:val="24">\n {8}<w:t xml:space="preserve">\n {10}"Sub bullet 6"\n)/gm,
+    to: [
+      '          <w:rFonts w:ascii="arial" w:hAnsi="arial">',
+      '$1          <w:rFonts w:ascii="arial" w:eastAsia="arial" w:hAnsi="arial">',
+      '',
+    ].join('\n'),
   },
 ];
 

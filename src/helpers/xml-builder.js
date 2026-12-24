@@ -59,6 +59,7 @@ import {
   defaultTableBorderAttributeOptions,
 } from '../constants';
 import { vNodeHasChildren } from '../utils/vnode';
+import { applyInheritedStyles, pickInheritedStyles } from '../utils/style';
 import { isValidUrl } from '../utils/url';
 import { isZeroOrTruthy } from '../utils/truthy-check';
 
@@ -554,6 +555,38 @@ const resolveFontSize = ({ fontSizeString, docxDocumentInstance, inheritedFontSi
   }
 
   return resolvedFontSize > 0 ? Math.round(resolvedFontSize) : undefined;
+};
+
+// Cascades a container's inheritable text styles onto its children, as CSS does. browserLayout
+// only: 1.23.3 dropped them. Font sizes become absolute on the way down, so that an em or a
+// percentage scales the size of the element it is in, once.
+const cascadeStyles = ({ parentVNode, childVNodes, docxDocumentInstance }) => {
+  const inherited = pickInheritedStyles(parentVNode.properties && parentVNode.properties.style);
+  if (!inherited || !layoutOf(docxDocumentInstance).browserLayout) return;
+
+  const inheritedFontSize = resolveFontSize({
+    fontSizeString: inherited['font-size'],
+    docxDocumentInstance,
+  });
+  if (inheritedFontSize) {
+    inherited['font-size'] = `${inheritedFontSize / 2}pt`;
+  }
+
+  childVNodes
+    .filter((childVNode) => isVNode(childVNode))
+    .forEach((vNode) => {
+      const ownStyle = vNode.properties && vNode.properties.style;
+      if (inheritedFontSize && ownStyle && ownStyle['font-size']) {
+        const [, percentage] = String(ownStyle['font-size']).match(/^\s*([\d.]+)%\s*$/) || [];
+        const ownFontSize = resolveFontSize({
+          fontSizeString: percentage ? `${percentage / 100}em` : ownStyle['font-size'],
+          docxDocumentInstance,
+          inheritedFontSize,
+        });
+        ownStyle['font-size'] = `${(ownFontSize || inheritedFontSize) / 2}pt`;
+      }
+      applyInheritedStyles({ vNode, inherited });
+    });
 };
 
 // eslint-disable-next-line eslint-js/consistent-return
@@ -5474,6 +5507,16 @@ const buildTable = async (vNode, attributes, docxDocumentInstance) => {
   const tablePropertiesFragment = buildTableProperties(modifiedAttributes);
   tableFragment.import(tablePropertiesFragment);
 
+  // Table to row group to row; buildTableRow passes a row's styles on to its cells.
+  if (vNodeHasChildren(vNode)) {
+    [
+      vNode,
+      ...vNode.children.filter(({ tagName }) => ['thead', 'tbody', 'tfoot'].includes(tagName)),
+    ].forEach((parentVNode) => {
+      cascadeStyles({ parentVNode, childVNodes: parentVNode.children, docxDocumentInstance });
+    });
+  }
+
   // We need to avoid building table grid multiple times
   // So we use a bool variable to check if in for loop
   // have we already built the grid, and add conditions accordingly
@@ -6029,6 +6072,7 @@ const buildDrawing = (inlineOrAnchored = false, graphicType, attributes) => {
 
 export {
   buildParagraph,
+  cascadeStyles,
   buildTable,
   buildNumberingInstances,
   buildLineBreak,
