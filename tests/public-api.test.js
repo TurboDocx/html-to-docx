@@ -77,6 +77,26 @@ describe('the options', () => {
   });
 });
 
+describe('the fonts and the list indents', () => {
+  it('has every font of the text in the font table', async () => {
+    const { part } = await render({
+      html: '<p style="font-family: Foo">a</p><p style="font-family: Bar, serif">b</p>',
+    });
+    const names = descendants(await part('word/fontTable.xml'), 'w:font').map(
+      ({ attributes }) => attributes['w:name']
+    );
+    expect(names).toStrictEqual(expect.arrayContaining(['Foo', 'Bar']));
+  });
+
+  it.each([-5, 'x', null])('indents a list as usual for an indent of %p', async (indent) => {
+    const { part } = await render({
+      html: '<ul><li>a</li></ul>',
+      options: { numbering: { levelIndent: indent, hangingIndent: indent } },
+    });
+    expect(briefs(await part('word/numbering.xml'), 'w:ind')[0]).toBe('ind[left=720 hanging=360]');
+  });
+});
+
 describe('the heading styles', () => {
   it('take only the space that is given', async () => {
     const { part } = await render({
@@ -197,6 +217,28 @@ describe('the header and the footer', () => {
       { text, references }
     );
   });
+
+  it.each([
+    { options: { footer: true }, header: undefined, footer: [] },
+    { options: { footer: true, pageNumber: true }, footer: ['fldSimple[instr=PAGE]{r}'] },
+    {
+      options: { header: true, footer: true, pageNumber: true },
+      header: [],
+      footer: ['fldSimple[instr=PAGE]{r}'],
+    },
+  ])('have the page number in the footer only: $options', async ({ options, header, footer }) => {
+    const { names, part } = await render({ options });
+    expect(names.includes('word/header1.xml')).toBe(header !== undefined);
+    expect(briefs(await part('word/footer1.xml'), 'w:fldSimple')).toStrictEqual(footer);
+  });
+
+  it.each([{ header: true }, { footer: true }])(
+    'can be left off the first page, with only one of them: %p',
+    async (options) => {
+      const { body } = await render({ options: { ...options, skipFirstHeaderFooter: true } });
+      expect(briefs(body, 'w:titlePg')).toStrictEqual(['titlePg']);
+    }
+  );
 
   it('are empty when they are asked for without HTML', async () => {
     await expect(bands({ options: { header: true, footer: true } })).resolves.toMatchObject({

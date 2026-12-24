@@ -100,6 +100,17 @@ describe('sections', () => {
     const [margins] = briefs(body, 'w:pgMar');
     return { size, margins };
   };
+
+  it('end in a paragraph 1pt high that carries the page', async () => {
+    const { body } = await render({
+      html: '<div data-docx-section="0"><p>a</p></div><p>b</p>',
+      options: { sections: [{}] },
+    });
+    expect(briefs(body, 'w:pPr')[1]).toBe(
+      'pPr{spacing[before=0 after=0 line=20 lineRule=exact] rPr{sz[val=2]} sectPr{type[val=nextPage] pgSz[w=12240 h=15840 orient=portrait] pgMar[top=1440 right=1800 bottom=1440 left=1800 header=720 footer=720 gutter=0]}}'
+    );
+  });
+
   const page = ({ width = 12240, top = 1440, left = 1800 }) => ({
     size: `pgSz[w=${width} h=15840 orient=portrait]`,
     margins: `pgMar[top=${top} right=1800 bottom=1440 left=${left} header=720 footer=720 gutter=0]`,

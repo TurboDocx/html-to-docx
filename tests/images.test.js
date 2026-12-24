@@ -225,6 +225,59 @@ describe('an SVG file', () => {
   });
 });
 
+describe('a picture in browserLayout', () => {
+  const BL = { browserLayout: true };
+  const image = (attributes, url = pngUrl(20, 10)) => `<p><img src="${url}" ${attributes}></p>`;
+  const written = async ({ html, name }) => {
+    const { body } = await render({ html, options: BL });
+    return briefs(body, name);
+  };
+
+  it.each([
+    { crop: 'data-crop-left="1"', left: 0 },
+    { crop: 'data-crop-left="1.5"', left: 0 },
+    { crop: 'data-crop-left="0.5"', left: 50000 },
+  ])('is cropped by a fraction below 1: $crop', async ({ crop, left }) => {
+    await expect(written({ html: image(crop), name: 'a:srcRect' })).resolves.toStrictEqual([
+      `a:srcRect[b=0 l=${left} r=0 t=0]`,
+    ]);
+  });
+
+  it('fits on the page together with its border', async () => {
+    // 9in between the margins is 8229600; a 10px border above and below takes 190500 of it.
+    const html = image('data-border-width="10" data-border-color="#666666"', pngUrl(20, 2000));
+    await expect(written({ html, name: 'wp:extent' })).resolves.toStrictEqual([
+      'wp:extent[cx=80391 cy=8039100]',
+    ]);
+  });
+
+  it('has its size, at no offset, when it is behind the text', async () => {
+    const html = image('data-wrap="behind"');
+    await expect(written({ html, name: 'wp:extent' })).resolves.toStrictEqual([
+      'wp:extent[cx=190500 cy=95250]',
+    ]);
+    await expect(written({ html, name: 'wp:posOffset' })).resolves.toStrictEqual([
+      'wp:posOffset"0"',
+      'wp:posOffset"0"',
+    ]);
+  });
+
+  it('is as transparent as it says, down to 1%', async () => {
+    const html = image('data-transparency="1"') + image('data-transparency="0"');
+    await expect(written({ html, name: 'a:alphaModFix' })).resolves.toStrictEqual([
+      'a:alphaModFix[amt=99000]',
+    ]);
+  });
+
+  it('leaves its paragraph the margins that are given, and no others', async () => {
+    const html = `${image('')}<p style="margin: 10px 0"><img src="${pngUrl(20, 10)}"></p>`;
+    await expect(written({ html, name: 'w:spacing' })).resolves.toStrictEqual([
+      'spacing[line=240 before=0 after=0 lineRule=auto]',
+      'spacing[line=240 before=150 after=150 lineRule=auto]',
+    ]);
+  });
+});
+
 describe('the name of the file', () => {
   it.each(['application/octet-stream', 'png'])('is a .png for the type %s', async (type) => {
     const html = `<p><img src="${dataUrl({

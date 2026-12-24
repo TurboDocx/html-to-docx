@@ -163,6 +163,23 @@ describe('text decoration', () => {
   });
 });
 
+describe('two lines through and under the text', () => {
+  it.each([
+    { options: {}, underline: 'u[val=single color=000000]' },
+    { options: { browserLayout: true }, underline: 'u[val=single]' },
+  ])('are both written: $options', async ({ options, underline }) => {
+    const html = '<p style="text-decoration: underline line-through">a</p>';
+    await expect(convert({ html, options, name: 'w:u' })).resolves.toStrictEqual([
+      underline,
+      underline,
+    ]);
+    await expect(convert({ html, options, name: 'w:strike' })).resolves.toStrictEqual([
+      'strike[val=true]',
+      'strike[val=true]',
+    ]);
+  });
+});
+
 describe('a border or padding it cannot read', () => {
   it.each([
     { css: 'border: 1px solid nocolor', borders: 'single sz=6 space=1 color=auto' },
@@ -232,6 +249,46 @@ describe('a blockquote', () => {
 });
 
 describe('table rows', () => {
+  const spanning = (layout) =>
+    `<table style="table-layout: ${layout}; width: 400px"><colgroup><col width="100"><col width="100"><col width="200"></colgroup><tr><td>a</td><td rowspan="3" colspan="2">b</td></tr><tr><td>c</td></tr><tr><td>d</td></tr></table>`;
+
+  it.each([
+    { layout: 'auto', options: {}, one: '', two: '' },
+    { layout: 'auto', options: { browserLayout: true }, one: '', two: '' },
+    { layout: 'fixed', options: {}, one: '', two: '' },
+    // 100px, and 100px with 200px.
+    {
+      layout: 'fixed',
+      options: { browserLayout: true },
+      one: '{tcW[w=1500 type=dxa]}',
+      two: 'tcW[w=4500 type=dxa] ',
+    },
+  ])(
+    'continue a cell over three rows, both columns of it: $layout $options',
+    async ({ layout, options, one, two }) => {
+      await expect(
+        convert({ html: spanning(layout), options, name: 'w:tcPr' })
+      ).resolves.toStrictEqual([
+        `tcPr${one}`,
+        `tcPr{${two}gridSpan[val=2] vMerge[val=restart]}`,
+        `tcPr${one}`,
+        `tcPr{${two}gridSpan[val=2] vMerge[val=continue]}`,
+        `tcPr${one}`,
+        `tcPr{${two}gridSpan[val=2] vMerge[val=continue]}`,
+      ]);
+    }
+  );
+
+  it('of a <thead> and two <tbody> share one grid', async () => {
+    const row = '<tr><td>a</td></tr>';
+    await expect(
+      convert({
+        html: `<table><thead>${row}</thead><tbody>${row}</tbody><tbody>${row}</tbody></table>`,
+        name: 'w:tblGrid',
+      })
+    ).resolves.toStrictEqual(['tblGrid{gridCol[w=8640]}']);
+  });
+
   it('leaves out a row without cells', async () => {
     await expect(
       convert({
@@ -363,6 +420,20 @@ describe('lists', () => {
     const [level] = descendants(await part('word/numbering.xml'), 'w:lvl');
     expect(briefs(level, 'w:numFmt')).toStrictEqual([`numFmt[val=${format}]`]);
     expect(briefs(level, 'w:lvlText')).toStrictEqual([`lvlText[val=${text}]`]);
+  });
+});
+
+describe('a paragraph in an item', () => {
+  it('keeps its own alignment, the first one with the bullet', async () => {
+    await expect(
+      convert({
+        html: '<ul><li><p align="right">a</p><p align="center">b</p></li></ul>',
+        name: 'w:pPr',
+      })
+    ).resolves.toStrictEqual([
+      'pPr{numPr{ilvl[val=0] numId[val=1]} spacing[lineRule=auto] jc[val=right]}',
+      'pPr{spacing[lineRule=auto] ind[left=1080 hanging=0] jc[val=center]}',
+    ]);
   });
 });
 
