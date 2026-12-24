@@ -5,19 +5,26 @@ import { minify } from 'html-minifier-terser';
 import createDocumentOptionsAndMergeWithDefaults from './src/utils/options-utils';
 import addFilesToContainer from './src/html-to-docx';
 
-const minifyHTMLString = async (htmlString) => {
-  try {
-    if (typeof htmlString === 'string' || htmlString instanceof String) {
-      const minifiedHTMLString = await minify(htmlString, {
-        collapseWhitespace: true,
-        removeComments: true,
-      });
-      return minifiedHTMLString;
-    }
+const MINIFY_OPTIONS = { collapseWhitespace: true, removeComments: true };
 
-    throw new Error('invalid html string');
-  } catch (error) {
+// A "<" that cannot open a tag, a closing tag or a comment is text, as in "must be < $5".
+const BARE_LESS_THAN = /<(?![a-z/!?])/gi;
+
+const minifyHTMLString = async (htmlString) => {
+  if (typeof htmlString !== 'string' && !(htmlString instanceof String)) {
     return null;
+  }
+
+  // The minifier throws on HTML that browsers accept. Losing its whitespace cleanup is better than
+  // losing the document, so the last resort is the HTML as it was given.
+  try {
+    return await minify(htmlString, MINIFY_OPTIONS);
+  } catch {
+    try {
+      return await minify(htmlString.replaceAll(BARE_LESS_THAN, '&lt;'), MINIFY_OPTIONS);
+    } catch {
+      return htmlString;
+    }
   }
 };
 

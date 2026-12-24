@@ -1,0 +1,67 @@
+/**
+ * An unescaped "<" in text
+ *
+ * html-minifier-terser throws on it, and the document used to come out blank with no error.
+ */
+
+import JSZip from 'jszip';
+import HTMLtoDOCX from '../index';
+
+const textOfParts = async (buffer, pattern) => {
+  const zip = await JSZip.loadAsync(buffer);
+  const parts = Object.keys(zip.files).filter((name) => pattern.test(name));
+  const xmls = await Promise.all(parts.map((name) => zip.file(name).async('string')));
+  return xmls
+    .map((xml) => [...xml.matchAll(/<w:t(?: [^>]*)?>([^<]*)<\/w:t>/g)].map((m) => m[1]).join(''))
+    .join('\n')
+    .replaceAll('&lt;', '<')
+    .replaceAll('&gt;', '>')
+    .replaceAll('&amp;', '&');
+};
+const bodyText = (buffer) => textOfParts(buffer, /^word\/document\.xml$/);
+
+describe('an unescaped "<" in text', () => {
+  test.each([
+    ['before a space', '<p>must be < $5</p>', 'must be < $5'],
+    ['before a digit', '<p>if x <5 then stop</p>', 'if x <5 then stop'],
+    ['before a symbol', '<p>a <= b and c <- d</p>', 'a <= b and c <- d'],
+    ['at the end of the text', '<p>a <</p>', 'a <'],
+    ['doubled', '<p>1 << 2</p>', '1 << 2'],
+    ['next to an escaped one', '<p>a &lt; b < c</p>', 'a < b < c'],
+  ])('is kept %s', async (_name, html, expected) => {
+    await expect(bodyText(await HTMLtoDOCX(html))).resolves.toBe(expected);
+  });
+
+  test('keeps the text around it when the minifier still cannot parse the HTML', async () => {
+    const text = await bodyText(await HTMLtoDOCX('<p>before</p><p>x <a"b</p><p>after</p>'));
+
+    expect(text).toContain('before');
+  });
+
+  test('leaves the formatting around it alone', async () => {
+    const zip = await JSZip.loadAsync(await HTMLtoDOCX('<p>a < <strong>b</strong></p>'));
+
+    await expect(zip.file('word/document.xml').async('string')).resolves.toMatch(/<w:b\b/);
+  });
+
+  test('is kept in the header and the footer', async () => {
+    const buffer = await HTMLtoDOCX(
+      '<p>body</p>',
+      '<p>head < 1</p>',
+      { header: true, footer: true },
+      '<p>foot < 2</p>'
+    );
+
+    await expect(textOfParts(buffer, /^word\/header\d*\.xml$/)).resolves.toContain('head < 1');
+    await expect(textOfParts(buffer, /^word\/footer\d*\.xml$/)).resolves.toContain('foot < 2');
+  });
+
+  test('is kept in the first page band', async () => {
+    const buffer = await HTMLtoDOCX('<p>body</p>', '<p>head</p>', {
+      header: true,
+      firstPage: { headerHTML: '<p>first < 3</p>' },
+    });
+
+    await expect(textOfParts(buffer, /^word\/header\w*\.xml$/)).resolves.toContain('first < 3');
+  });
+});
