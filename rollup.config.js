@@ -52,7 +52,9 @@ const libraryConfig = {
     resolve(),
     json(),
     commonjs(),
-    nodePolyfills(),
+    // axios picks its Node transport only when it sees the real `process`, not the polyfill. The
+    // private-network check (src/utils/private-network.js) needs that transport.
+    nodePolyfills({ exclude: ['node_modules/axios/**'] }),
     terser({
       mangle: false,
     }),

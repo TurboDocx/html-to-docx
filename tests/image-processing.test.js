@@ -522,6 +522,11 @@ describe('Image Processing', () => {
         maxContentLength: 10 * 1024 * 1024,
         maxBodyLength: 10 * 1024 * 1024,
         validateStatus: expect.any(Function),
+        adapter: 'http',
+        httpAgent: false,
+        httpsAgent: false,
+        beforeRedirect: expect.any(Function),
+        lookup: expect.any(Function),
       });
 
       // Verify returned base64 matches our fixture
@@ -542,6 +547,11 @@ describe('Image Processing', () => {
         maxContentLength: 5 * 1024 * 1024,
         maxBodyLength: 5 * 1024 * 1024,
         validateStatus: expect.any(Function),
+        adapter: 'http',
+        httpAgent: false,
+        httpsAgent: false,
+        beforeRedirect: expect.any(Function),
+        lookup: expect.any(Function),
       });
     });
 

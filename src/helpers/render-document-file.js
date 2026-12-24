@@ -13,6 +13,7 @@ import { buildImage } from '../utils/image';
 import { vNodeHasChildren } from '../utils/vnode';
 import { buildSVGElement } from '../utils/svg';
 import { pickInheritedStyles } from '../utils/style';
+import { isEquation } from '../utils/math';
 
 const LRUCache = lruCache.default || lruCache.LRUCache || lruCache; // Support both ESM and CommonJS imports
 
@@ -651,6 +652,12 @@ const buildSectionBreak = ({ section, index, lineNumber }) => {
 };
 
 async function findXMLEquivalent(docxDocumentInstance, vNode, xmlFragment, imageOptions = null) {
+  // A <math> outside of any paragraph (typically display="block") gets its own paragraph.
+  if (isEquation(vNode, docxDocumentInstance)) {
+    xmlFragment.import(await xmlBuilder.buildParagraph(vNode, {}, docxDocumentInstance));
+    return;
+  }
+
   // Use default options if not provided
   if (!imageOptions) {
     imageOptions = docxDocumentInstance.imageProcessing || defaultDocumentOptions.imageProcessing;
@@ -806,7 +813,9 @@ async function findXMLEquivalent(docxDocumentInstance, vNode, xmlFragment, image
         // eslint-disable-next-line no-plusplus
         for (let index = 0; index < children.length; index++) {
           const childVNode = children[index];
-          if (childVNode.tagName === 'table') {
+          if (isEquation(childVNode, docxDocumentInstance)) {
+            await findXMLEquivalent(docxDocumentInstance, childVNode, xmlFragment, imageOptions);
+          } else if (childVNode.tagName === 'table') {
             const tableFragment = await xmlBuilder.buildTable(
               childVNode,
               {
