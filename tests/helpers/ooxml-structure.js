@@ -95,7 +95,7 @@ const SEQUENCES = Object.fromEntries(
       {
         slots: prefixed({
           prefix: element.split(':')[0],
-          names: names.map((name) => name.replace('*', '')),
+          names: names.map((name) => name.replace(/\*$/, '')),
         }),
         repeats: names.map((name) => name.endsWith('*')),
       },
