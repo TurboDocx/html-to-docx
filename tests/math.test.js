@@ -62,16 +62,14 @@ describe('MathML support', () => {
       ['a figure', (eq) => `<figure>${eq}</figure>`],
       ['the body', (eq) => `<p>a</p>${eq}<p>b</p>`],
     ])('treats <math> in %s as any unknown element', async (_place, html) => {
-      const xmlOf = async (tagName, options) =>
-        bodyXml(
-          await parseDOCX(
-            await HTMLtoDOCX(
-              html(`<${tagName} display="block"><mi>x</mi><mn>2</mn></${tagName}>`),
-              null,
-              { deterministicIds: true, preprocessing: { skipHTMLMinify: true }, ...options }
-            )
-          )
+      const xmlOf = async (tagName, options) => {
+        const docx = await HTMLtoDOCX(
+          html(`<${tagName} display="block"><mi>x</mi><mn>2</mn></${tagName}>`),
+          null,
+          { deterministicIds: true, preprocessing: { skipHTMLMinify: true }, ...options }
         );
+        return bodyXml(await parseDOCX(docx));
+      };
       await expect(xmlOf('math', {})).resolves.toBe(await xmlOf('unknown', {}));
       await expect(xmlOf('math', { browserLayout: true })).resolves.toBe(
         await xmlOf('unknown', { browserLayout: true })
@@ -176,11 +174,12 @@ describe('MathML support', () => {
   });
 
   describe('document output', () => {
-    test('declares the math namespace on the document root', async () => {
-      const parsed = await convert(`<p><math ${MATHML_NS}><mi>x</mi></math></p>`);
-      expect(parsed.xml).toContain(
-        'xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"'
-      );
+    test('declares the math namespace only on equations', async () => {
+      const namespace = 'xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"';
+      const withEquation = await convert('<p><math><mi>x</mi></math></p>');
+      expect(withEquation.xml).toContain(`<m:oMath ${namespace}`);
+      const without = await convert('<p>x</p>');
+      expect(without.xml).not.toContain('xmlns:m=');
     });
 
     test('places an inline equation between the surrounding runs of the same paragraph', async () => {
