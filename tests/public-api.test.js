@@ -33,16 +33,13 @@ describe('the HTML', () => {
     await expect(textOf({ html })).resolves.toStrictEqual(['']);
   });
 
-  // The minifier rejects the markup, and the converter carries on without any of it.
-  it.each(['<', '<p>lost</p><p a=b a=c <b>x'])(
-    'makes an empty document of %p, unless told not to minify',
-    async (html) => {
-      await expect(textOf({ html })).resolves.toStrictEqual(['']);
-      await expect(
-        textOf({ html, options: { preprocessing: { skipHTMLMinify: true } } })
-      ).resolves.not.toStrictEqual(['']);
-    }
-  );
+  // The minifier rejects the markup, so the converter reads it as it is.
+  it.each([
+    { html: '<', text: ['<'] },
+    { html: '<p>lost</p><p a=b a=c <b>x', text: ['lost', 'x'] },
+  ])('keeps the text of $html, which the minifier rejects', async ({ html, text }) => {
+    await expect(textOf({ html })).resolves.toStrictEqual(text);
+  });
 
   it('keeps the white space between elements only when told not to minify', async () => {
     const html = '<p>a  <b>b</b></p>';
