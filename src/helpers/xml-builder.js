@@ -4076,6 +4076,8 @@ const columnSpanOf = (cellVNode) => {
   return colSpan ? parseInt(colSpan) : 1;
 };
 
+const BORDER_STYLE_KEY = /^border(-(left|right|top|bottom))?(-(width|style|color))?$/;
+
 // How wide a cell is: the grid columns it covers, from `start`.
 const gridSpanWidth = ({ attributes, start, span }) => {
   const widths = attributes.tableGridColumnWidths;
@@ -4188,7 +4190,8 @@ const buildTableCell = async (
       // if rowSpan is happening, then there must be some border properties.
       const spanObject = { rowSpan: vNode.properties.rowSpan - 1, colSpan: 0 };
       const { style } = vNode.properties;
-      const styleKeys = style ? Object.keys(style) : [];
+      // Only its borders carry over to the cells below; the rest would be copied for every row.
+      const styleKeys = Object.keys(style || {}).filter((key) => BORDER_STYLE_KEY.test(key));
       for (const styleKey of styleKeys) {
         // separately set the properties for 4 directions in case shorthands are given
         // as we use directional properties indiviually to generate border
@@ -4394,7 +4397,12 @@ const buildTableCell = async (
       } else if (isVNode(childVNode) && ['ul', 'ol'].includes(childVNode.tagName)) {
         // render list in table
         if (vNodeHasChildren(childVNode)) {
-          await buildList(childVNode, docxDocumentInstance, tableCellFragment);
+          await buildList({
+            vNode: childVNode,
+            docxDocumentInstance,
+            xmlFragment: tableCellFragment,
+            tableDepth: (attributes.tableDepth || 0) + 1,
+          });
           cellHasContent = true;
         }
       } else if (isVNode(childVNode) && childVNode.tagName === 'table') {
@@ -4410,6 +4418,7 @@ const buildTableCell = async (
           {
             ...modifiedAttributes,
             maximumWidth: modifiedAttributes.maximumWidth || parentWidth,
+            tableDepth: (attributes.tableDepth || 0) + 1,
           },
           docxDocumentInstance
         );
@@ -4648,7 +4657,7 @@ const buildRowSpanCell = (
     if (spanObject.rowSpan - 1 === 0) {
       rowSpanMap.delete(columnIndex.index);
     } else {
-      const updatedSpanObject = cloneDeep(spanObject);
+      const updatedSpanObject = { ...spanObject };
       rowSpanMap.set(columnIndex.index, updatedSpanObject);
       updatedSpanObject.rowSpan = spanObject.rowSpan - 1;
       updatedSpanObject.colSpan = spanObject.colSpan || 0;
@@ -4900,11 +4909,6 @@ const buildTableRow = async (
   return tableRowFragment;
 };
 
-const buildTableGridCol = (gridWidth) =>
-  fragment({ namespaceAlias: { w: namespaces.w } })
-    .ele('@w', 'gridCol')
-    .att('@w', 'w', String(gridWidth));
-
 const buildTableGrid = (vNode, attributes) => {
   const tableGridFragment = fragment({ namespaceAlias: { w: namespaces.w } }).ele('@w', 'tblGrid');
   if (vNodeHasChildren(vNode)) {
@@ -4914,8 +4918,10 @@ const buildTableGrid = (vNode, attributes) => {
     const known = Array.isArray(widths) && widths.length === gridColumns.length;
 
     for (let index = 0; index < gridColumns.length; index++) {
-      const tableGridColFragment = buildTableGridCol(known ? widths[index] : gridWidth);
-      tableGridFragment.import(tableGridColFragment);
+      tableGridFragment
+        .ele('@w', 'gridCol')
+        .att('@w', 'w', String(known ? widths[index] : gridWidth))
+        .up();
     }
   }
   tableGridFragment.up();
@@ -4932,8 +4938,10 @@ const buildTableGridFromTableRow = (vNode, attributes) => {
     const known = Array.isArray(widths) && widths.length === numberOfGridColumns;
 
     for (let index = 0; index < numberOfGridColumns; index++) {
-      const tableGridColFragment = buildTableGridCol(known ? widths[index] : gridWidth);
-      tableGridFragment.import(tableGridColFragment);
+      tableGridFragment
+        .ele('@w', 'gridCol')
+        .att('@w', 'w', String(known ? widths[index] : gridWidth))
+        .up();
     }
   }
   tableGridFragment.up();
@@ -5179,10 +5187,26 @@ const limitColumnSpan = (cellVNode, limit) => {
   return span;
 };
 
+// What the spans of one document may still add to it, over all its tables: real tables stay far
+// below this, and a little HTML cannot make a huge document. Every cell the HTML holds adds to it.
+const spanAllowances = new WeakMap();
+const spanAllowanceOf = ({ owner, cellCount }) => {
+  const allowance = spanAllowances.get(owner) || { columns: 50_000, cells: 20_000 };
+  allowance.columns += 8 * cellCount;
+  allowance.cells += 8 * cellCount;
+  spanAllowances.set(owner, allowance);
+  return allowance;
+};
+
+// A document object may be rendered more than once, for a value of its own each time.
+const resetSpanAllowance = (docxDocumentInstance) => {
+  spanAllowances.delete(docxDocumentInstance);
+};
+
 // Rewrites the column spans that are not a count of columns, or that reach past the columns the
 // table has, and drops the row spans that would fill more cells than the table can sensibly hold.
 // Written back to the cells, so everything that reads a span agrees on it.
-const limitSpans = (tableVNode) => {
+const limitSpans = ({ tableVNode, docxDocumentInstance, depth }) => {
   if (!vNodeHasChildren(tableVNode)) {
     return;
   }
@@ -5194,7 +5218,18 @@ const limitSpans = (tableVNode) => {
 
   rows.flat().forEach((cellVNode) => limitColumnSpan(cellVNode, MAX_TABLE_COLUMNS));
 
-  const gridColumns = Math.min(tableGridColumnCountOf(tableVNode), MAX_TABLE_COLUMNS);
+  const allowance = spanAllowanceOf({
+    owner: docxDocumentInstance || tableVNode,
+    cellCount: rows.flat().length,
+  });
+  // The deeper a table is nested, the more the indentation of its XML takes.
+  const cost = 1 + Math.floor(depth / 5);
+  const gridColumns = Math.min(
+    tableGridColumnCountOf(tableVNode),
+    MAX_TABLE_COLUMNS,
+    SAFE_TABLE_COLUMNS + Math.floor(allowance.columns / cost)
+  );
+  allowance.columns -= cost * Math.max(0, gridColumns - SAFE_TABLE_COLUMNS);
   let columnLimit = Math.max(SAFE_TABLE_COLUMNS, gridColumns);
   rows.forEach((cells) => {
     columnLimit = Math.max(columnLimit, cells.length);
@@ -5215,10 +5250,11 @@ const limitSpans = (tableVNode) => {
           Number.isInteger(rowsBelow) && rowsBelow > 0
             ? Math.min(rowsBelow, rows.length)
             : rows.length;
-        if (filled > cellsToFill) {
+        if (filled > Math.min(cellsToFill, allowance.cells / cost)) {
           delete cellVNode.properties.rowSpan;
         } else {
           cellsToFill -= filled;
+          allowance.cells -= cost * filled;
         }
       }
     });
@@ -5281,7 +5317,7 @@ const tableGridColumnWidthsOf = ({ tableVNode, tableWidth, isFixedLayout }) => {
 };
 
 const buildTable = async (vNode, attributes, docxDocumentInstance) => {
-  limitSpans(vNode);
+  limitSpans({ tableVNode: vNode, docxDocumentInstance, depth: attributes.tableDepth || 0 });
   const tableFragment = fragment({ namespaceAlias: { w: namespaces.w } }).ele('@w', 'tbl');
   const modifiedAttributes = { ...attributes };
   const exactPixelBorders = docxDocumentInstance.browserLayout;
@@ -6169,6 +6205,7 @@ export {
   buildParagraph,
   cascadeStyles,
   buildTable,
+  resetSpanAllowance,
   buildNumberingInstances,
   buildLineBreak,
   buildIndentation,
