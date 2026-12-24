@@ -200,7 +200,7 @@ describe('the header and the footer', () => {
 
   it('are empty when they are asked for without HTML', async () => {
     await expect(bands({ options: { header: true, footer: true } })).resolves.toMatchObject({
-      text: { 'header1.xml': [''], 'footer1.xml': [''] },
+      text: { 'header1.xml': [], 'footer1.xml': [] },
     });
   });
 });

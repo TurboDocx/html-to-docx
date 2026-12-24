@@ -3,6 +3,11 @@ module.exports = {
   testMatch: ['**/tests/**/*.test.js'],
   setupFilesAfterEnv: ['<rootDir>/tests/helpers/check-every-document.js'],
   collectCoverageFrom: ['index.js', 'src/**/*.js'],
+  // What the tests reach today; raise it when they reach more, never lower it. What is left is code
+  // that no input gets to. Only a run of the whole suite passes it.
+  coverageThreshold: {
+    global: { statements: 98.4, branches: 93.9, functions: 99.5, lines: 98.4 },
+  },
   coverageDirectory: 'coverage',
   coverageReporters: ['text', 'lcov', 'html'],
   verbose: true,
