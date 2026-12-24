@@ -45,6 +45,51 @@ const containerStyles = {
 
 const inBothLayouts = (document) => [`${document} (browserLayout)`, `${document} (every option)`];
 
+const keptText = {
+  reason: 'HTML that the minifier rejects keeps its text, instead of a blank document (#286)',
+  part: 'word/document.xml',
+};
+
+// The blank document had one section. Its text brings back the first of the two, with the first page's bands.
+const firstSection = [
+  '    <w:p>',
+  '      <w:pPr>',
+  '        <w:spacing w:after="0" w:before="0" w:line="20" w:lineRule="exact">',
+  '        <w:rPr>',
+  '          <w:sz w:val="2">',
+  '        <w:sectPr>',
+  '          <w:headerReference r:id="rId10" w:type="default">',
+  '          <w:footerReference r:id="rId7" w:type="default">',
+  '          <w:headerReference r:id="rId8" w:type="first">',
+  '          <w:footerReference r:id="rId9" w:type="first">',
+  '          <w:type w:val="nextPage">',
+  '          <w:pgSz w:h="12240" w:orient="landscape" w:w="15840">',
+  '          <w:pgMar w:bottom="1440" w:footer="720" w:gutter="0" w:header="720" w:left="1440" w:right="1800" w:top="1440">',
+  '          <w:lnNumType w:countBy="1" w:restart="continuous" w:start="0">',
+  '          <w:titlePg>',
+  '',
+].join('\n');
+const lastSection = [
+  '    <w:p>',
+  '      <w:pPr>',
+  '        <w:spacing w:lineRule="auto">',
+  '      <w:r>',
+  '        <w:rPr>',
+  '        <w:t xml:space="preserve">',
+  '          "Last section"',
+  '',
+].join('\n');
+const inTwoSections = ({ text, after = '' }) => ({
+  from: /(?<=^ {8}<w:t xml:space="preserve">\n) {4}<w:sectPr>\n[\s\S]*/gm,
+  to: (section) => {
+    const last = section.replaceAll(
+      /^ {6}<w:(?:(?:header|footer)Reference .* w:type="first"|titlePg)>\n?/gm,
+      ''
+    );
+    return `          ${text}\n${firstSection}${after}${last}`;
+  },
+});
+
 const intendedDifferences = [
   { ...eastAsianFonts, part: 'word/document.xml' },
   { ...eastAsianFonts, part: 'word/header1.xml' },
@@ -137,6 +182,29 @@ const intendedDifferences = [
       '$1          <w:rFonts w:ascii="arial" w:eastAsia="arial" w:hAnsi="arial">',
       '',
     ].join('\n'),
+  },
+  {
+    ...keptText,
+    cases: [
+      'tests/html-parser.test.js#30 (as given)',
+      'tests/html-parser.test.js#30 (browserLayout)',
+    ],
+    from: /(?<=^ {8}<w:t xml:space="preserve">\n)(?= {4}<w:sectPr>)/gm,
+    to: '          "&lt;&gt;&amp;\\""\n',
+  },
+  {
+    ...keptText,
+    cases: ['tests/html-parser.test.js#30 (every option)'],
+    ...inTwoSections({ text: String.raw`"&lt;&gt;&amp;\""`, after: lastSection }),
+  },
+  {
+    ...keptText,
+    // An unclosed <script>: everything after it is its text.
+    cases: [
+      'tests/heading-integration.test.js#6 (every option)',
+      'tests/xml-escape.test.js#1 (every option)',
+    ],
+    ...inTwoSections({ text: '"&lt;/div&gt;&lt;p&gt;Last section&lt;/p&gt;"' }),
   },
 ];
 
