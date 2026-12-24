@@ -236,7 +236,7 @@ npm run build:browser:prod
 
 ### Browser Usage
 
-Include the standalone browser build directly in your HTML:
+Include the standalone browser build directly in your HTML. Versions up to 1.24.0 also need the globals `global`, `process` and `Buffer` to be defined before the script loads; see the README of your version.
 
 ```html
 <!DOCTYPE html>

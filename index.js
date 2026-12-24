@@ -115,7 +115,8 @@ async function generateContainer(
 
   const buffer = await zip.generateAsync({ type: 'arraybuffer' });
   if (Object.prototype.hasOwnProperty.call(globalThis, 'Buffer')) {
-    return Buffer.from(new Uint8Array(buffer));
+    // The page's own: in the browser builds a bare Buffer is the one bundled for reading pictures.
+    return globalThis.Buffer.from(new Uint8Array(buffer));
   }
   if (Object.prototype.hasOwnProperty.call(globalThis, 'Blob')) {
     // eslint-disable-next-line no-undef
