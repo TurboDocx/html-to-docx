@@ -1,10 +1,14 @@
 /* oxlint-disable node/no-top-level-await, no-await-in-loop, import/no-dynamic-require, func-name-matching, no-console, eslint-js/no-restricted-syntax -- a script, run one case at a time */
-// The private-network check depends on how the package is bundled (see rollup.config.js), which the
-// Jest tests, running the sources, cannot see. Run after a build, on the files Node users load.
+// The private-network check depends on how the package is bundled (see rollup.config.js), and so does
+// running without Node's globals. The Jest tests, running the sources in Node, see neither. Run after
+// a build, on the files users load.
 import assert from 'node:assert/strict';
+import { webcrypto } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import http from 'node:http';
 import { createRequire } from 'node:module';
 import net from 'node:net';
+import vm from 'node:vm';
 
 import JSZip from 'jszip';
 
@@ -91,3 +95,34 @@ Object.assign(console, { error, warn });
 server.close();
 server.closeAllConnections();
 console.log('Built package: private addresses are refused, public ones load.');
+
+// A page has none of Node's globals, and not every bundler adds them: Vite does not.
+const page = vm.createContext({
+  Blob,
+  TextDecoder,
+  TextEncoder,
+  URL,
+  clearTimeout,
+  console,
+  crypto: webcrypto,
+  location: new URL('http://localhost/'),
+  setTimeout,
+});
+vm.runInContext(
+  `var window = globalThis, self = globalThis;
+  function XMLHttpRequest() {}
+  XMLHttpRequest.prototype.open = () => {};`,
+  page
+);
+vm.runInContext(
+  await readFile(new URL('../dist/html-to-docx.browser.js', import.meta.url), 'utf8'),
+  page
+);
+page.html = `<p>text</p><p><img src="data:image/png;base64,${PNG.toString('base64')}"></p>`;
+const blob = await vm.runInContext('HTMLToDOCX(html)', page);
+assert.ok(blob instanceof Blob, 'html-to-docx.browser.js: gives a Blob');
+const pageZip = await JSZip.loadAsync(await blob.arrayBuffer());
+const pageXml = await pageZip.file('word/document.xml').async('string');
+assert.ok(pageXml.includes('>text</w:t>'), 'html-to-docx.browser.js: writes the text');
+assert.ok(pageXml.includes('<w:drawing'), 'html-to-docx.browser.js: writes the picture');
+console.log('Built package: the browser build runs without the globals of Node.');

@@ -99,7 +99,8 @@ const browserConfig = {
     }),
     json(),
     commonjs(),
-    nodePolyfills(),
+    // By default it covers node_modules only, and our own source uses Buffer too.
+    nodePolyfills({ include: null }),
     terser({
       mangle: isProduction,
       compress: isProduction,
@@ -133,7 +134,8 @@ const browserEsmConfig = {
     }),
     json(),
     commonjs(),
-    nodePolyfills(),
+    // By default it covers node_modules only, and our own source uses Buffer too.
+    nodePolyfills({ include: null }),
     terser({
       mangle: isProduction,
       compress: isProduction,

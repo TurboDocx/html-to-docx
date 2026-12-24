@@ -685,9 +685,6 @@
   "unicorn/prefer-export-from": {
     "tests/helpers/docx-assertions.js": 1
   },
-  "unicorn/prefer-global-this": {
-    "index.js": 2
-  },
   "unicorn/prefer-logical-operator-over-ternary": {
     "src/docx-document.js": 4,
     "src/helpers/xml-builder.js": 2,
