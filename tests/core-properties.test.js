@@ -42,6 +42,15 @@ describe('generateCoreXML escaping', () => {
     expect(xml).toContain('&lt;/dc:title&gt;&lt;dc:creator&gt;Someone Else');
   });
 
+  test('leaves out characters XML does not allow, which Word refuses to open', () => {
+    const xml = generateCoreXML('a\u0000\u0001b\u001F\uFFFEc \u{1F600}\td\uD800', '', '', [
+      'x\u0008y',
+    ]);
+
+    expect(xml).toContain('<dc:title>abc \u{1F600}\td</dc:title>');
+    expect(xml).toContain('<cp:keywords>xy</cp:keywords>');
+  });
+
   test('leaves plain values and the defaults unchanged', () => {
     const xml = generateCoreXML('My Title', 'About things', 'Jane Doe', ['alpha', 'beta']);
 
