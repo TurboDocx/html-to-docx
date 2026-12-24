@@ -79,14 +79,15 @@ const lastSection = [
   '          "Last section"',
   '',
 ].join('\n');
-const inTwoSections = (text) => ({
+const inTwoSections = ({ text, after = '' }) => ({
   from: /(?<=^ {8}<w:t xml:space="preserve">\n) {4}<w:sectPr>\n[\s\S]*/gm,
-  to: (section) =>
-    text.replace('\n', `\n${firstSection}`) +
-    section.replaceAll(
+  to: (section) => {
+    const last = section.replaceAll(
       /^ {6}<w:(?:(?:header|footer)Reference .* w:type="first"|titlePg)>\n?/gm,
       ''
-    ),
+    );
+    return `          ${text}\n${firstSection}${after}${last}`;
+  },
 });
 
 const intendedDifferences = [
@@ -187,7 +188,7 @@ const intendedDifferences = [
   {
     ...keptText,
     cases: ['tests/html-parser.test.js#30 (every option)'],
-    ...inTwoSections(`          "&lt;&gt;&amp;\\""\n${lastSection}`),
+    ...inTwoSections({ text: String.raw`"&lt;&gt;&amp;\""`, after: lastSection }),
   },
   {
     ...keptText,
@@ -196,7 +197,7 @@ const intendedDifferences = [
       'tests/heading-integration.test.js#6 (every option)',
       'tests/xml-escape.test.js#1 (every option)',
     ],
-    ...inTwoSections('          "&lt;/div&gt;&lt;p&gt;Last section&lt;/p&gt;"\n'),
+    ...inTwoSections({ text: '"&lt;/div&gt;&lt;p&gt;Last section&lt;/p&gt;"' }),
   },
 ];
 
