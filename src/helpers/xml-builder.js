@@ -176,12 +176,17 @@ const transformText = (text, transformation, { browserLayout = false } = {}) => 
   }
 };
 
-const buildRunFontFragment = (fontName = defaultFont) =>
-  fragment({ namespaceAlias: { w: namespaces.w } })
+const buildRunFontFragment = (fontName = defaultFont, { eastAsia = false } = {}) => {
+  const runFontFragment = fragment({ namespaceAlias: { w: namespaces.w } })
     .ele('@w', 'rFonts')
     .att('@w', 'ascii', fontName)
-    .att('@w', 'hAnsi', fontName)
-    .up();
+    .att('@w', 'hAnsi', fontName);
+  if (eastAsia) {
+    // Word picks the font for CJK characters from w:eastAsia, not w:ascii/w:hAnsi.
+    runFontFragment.att('@w', 'eastAsia', fontName);
+  }
+  return runFontFragment.up();
+};
 
 const buildRunStyleFragment = (type = 'Hyperlink') =>
   fragment({ namespaceAlias: { w: namespaces.w } })
@@ -909,6 +914,7 @@ const modifiedStyleAttributesBuilder = (docxDocumentInstance, vNode, attributes,
         }
       } else if (vNodeStyleKey === 'font-family') {
         modifiedAttributes.font = docxDocumentInstance.createFont(vNodeStyleValue);
+        modifiedAttributes.eastAsiaFont = browserLayout;
       } else if (vNodeStyleKey === 'font-size' && !browserLayout) {
         modifiedAttributes.fontSize = fixupFontSize(vNodeStyleValue, docxDocumentInstance);
       } else if (vNodeStyleKey === 'font-size') {
@@ -1155,6 +1161,7 @@ const modifiedStyleAttributesBuilder = (docxDocumentInstance, vNode, attributes,
     } else if (isVNode(vNode) && vNode.tagName === 'code') {
       modifiedAttributes.highlightColor = 'lightGray';
     } else if (isVNode(vNode) && vNode.tagName === 'pre') {
+      modifiedAttributes.eastAsiaFont = browserLayout;
       modifiedAttributes.font = 'Courier';
       modifiedAttributes.preformatted = true;
     }
@@ -1191,7 +1198,7 @@ const buildFormatting = (htmlTag, options) => {
     case 'highlightColor':
       return buildHighlight(options && options.color ? options.color : 'lightGray');
     case 'font':
-      return buildRunFontFragment(options.font);
+      return buildRunFontFragment(options.font, { eastAsia: options.eastAsiaFont });
     case 'pre':
       return buildRunFontFragment('Courier');
     case 'color':
@@ -1366,6 +1373,10 @@ const buildRunProperties = (attributes) => {
 
       if (key === 'fontSize' || key === 'font') {
         options[key] = attributes[key];
+      }
+
+      if (key === 'font') {
+        options.eastAsiaFont = attributes.eastAsiaFont;
       }
 
       if ((key === 'strong' || key === 'i') && attributes[key] === false) {
@@ -4738,6 +4749,7 @@ const buildTableRow = async (
           }
         } else if (tableRowStlyeKey === 'font-family') {
           modifiedAttributes.font = docxDocumentInstance.createFont(tableRowStyleValue);
+          modifiedAttributes.eastAsiaFont = docxDocumentInstance.browserLayout;
         } else if (tableRowStlyeKey === 'font-weight') {
           // FIXME: remove bold check when other font weights are handled.
           if (tableRowStyleValue === 'bold') {
