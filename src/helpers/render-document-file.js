@@ -998,6 +998,7 @@ async function renderDocumentFile(docxDocumentInstance, properties = {}) {
     }
   }
 
+  xmlBuilder.resetSpanAllowance(docxDocumentInstance);
   const vTree = convertHTML(docxDocumentInstance.parserOptions, docxDocumentInstance.htmlString);
 
   if (!vTree) {

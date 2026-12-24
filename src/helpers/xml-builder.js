@@ -4413,6 +4413,7 @@ const buildTableCell = async (
           {
             ...modifiedAttributes,
             maximumWidth: modifiedAttributes.maximumWidth || parentWidth,
+            tableDepth: (attributes.tableDepth || 0) + 1,
           },
           docxDocumentInstance
         );
@@ -5185,17 +5186,22 @@ const limitColumnSpan = (cellVNode, limit) => {
 // below this, and a little HTML cannot make a huge document. Every cell the HTML holds adds to it.
 const spanAllowances = new WeakMap();
 const spanAllowanceOf = ({ owner, cellCount }) => {
-  const allowance = spanAllowances.get(owner) || { columns: 20_000, cells: 20_000 };
+  const allowance = spanAllowances.get(owner) || { columns: 50_000, cells: 20_000 };
   allowance.columns += 8 * cellCount;
   allowance.cells += 8 * cellCount;
   spanAllowances.set(owner, allowance);
   return allowance;
 };
 
+// A document object may be rendered more than once, for a value of its own each time.
+const resetSpanAllowance = (docxDocumentInstance) => {
+  spanAllowances.delete(docxDocumentInstance);
+};
+
 // Rewrites the column spans that are not a count of columns, or that reach past the columns the
 // table has, and drops the row spans that would fill more cells than the table can sensibly hold.
 // Written back to the cells, so everything that reads a span agrees on it.
-const limitSpans = (tableVNode, docxDocumentInstance) => {
+const limitSpans = ({ tableVNode, docxDocumentInstance, depth }) => {
   if (!vNodeHasChildren(tableVNode)) {
     return;
   }
@@ -5211,12 +5217,14 @@ const limitSpans = (tableVNode, docxDocumentInstance) => {
     owner: docxDocumentInstance || tableVNode,
     cellCount: rows.flat().length,
   });
+  // The deeper a table is nested, the more the indentation of its XML takes.
+  const cost = 1 + Math.floor(depth / 5);
   const gridColumns = Math.min(
     tableGridColumnCountOf(tableVNode),
     MAX_TABLE_COLUMNS,
-    SAFE_TABLE_COLUMNS + allowance.columns
+    SAFE_TABLE_COLUMNS + Math.floor(allowance.columns / cost)
   );
-  allowance.columns -= Math.max(0, gridColumns - SAFE_TABLE_COLUMNS);
+  allowance.columns -= cost * Math.max(0, gridColumns - SAFE_TABLE_COLUMNS);
   let columnLimit = Math.max(SAFE_TABLE_COLUMNS, gridColumns);
   rows.forEach((cells) => {
     columnLimit = Math.max(columnLimit, cells.length);
@@ -5237,11 +5245,11 @@ const limitSpans = (tableVNode, docxDocumentInstance) => {
           Number.isInteger(rowsBelow) && rowsBelow > 0
             ? Math.min(rowsBelow, rows.length)
             : rows.length;
-        if (filled > Math.min(cellsToFill, allowance.cells)) {
+        if (filled > Math.min(cellsToFill, allowance.cells / cost)) {
           delete cellVNode.properties.rowSpan;
         } else {
           cellsToFill -= filled;
-          allowance.cells -= filled;
+          allowance.cells -= cost * filled;
         }
       }
     });
@@ -5304,7 +5312,7 @@ const tableGridColumnWidthsOf = ({ tableVNode, tableWidth, isFixedLayout }) => {
 };
 
 const buildTable = async (vNode, attributes, docxDocumentInstance) => {
-  limitSpans(vNode, docxDocumentInstance);
+  limitSpans({ tableVNode: vNode, docxDocumentInstance, depth: attributes.tableDepth || 0 });
   const tableFragment = fragment({ namespaceAlias: { w: namespaces.w } }).ele('@w', 'tbl');
   const modifiedAttributes = { ...attributes };
   const exactPixelBorders = docxDocumentInstance.browserLayout;
@@ -6192,6 +6200,7 @@ export {
   buildParagraph,
   cascadeStyles,
   buildTable,
+  resetSpanAllowance,
   buildNumberingInstances,
   buildLineBreak,
   buildIndentation,

@@ -231,7 +231,7 @@ describe('untrusted HTML', () => {
       const { xml } = await convert(
         '<table><tr><td colspan="1000">a</td></tr></table>'.repeat(count)
       );
-      expect(countOf(xml, 'w:gridCol ')).toBeLessThanOrEqual(20_000 + (8 + 63) * count);
+      expect(countOf(xml, 'w:gridCol ')).toBeLessThanOrEqual(50_000 + (8 + 63) * count);
       expect(spansOf(xml)[0]).toBe('1000');
       expect(textOf(xml)).toHaveLength(count);
     });
@@ -247,6 +247,26 @@ describe('untrusted HTML', () => {
       );
       expect(countOf(xml, 'w:vMerge w:val="restart"')).toBe(150);
     });
+
+    test('deep nesting, where each cell costs more, leaves less to fill', async () => {
+      const depth = 40;
+      const inner = `<table><tr>${'<td rowspan="999">a</td>'.repeat(
+        62
+      )}</tr>${'<tr><td>b</td></tr>'.repeat(100)}</table>`;
+      const { xml } = await convert(
+        `${'<table><tr><td>'.repeat(depth)}${inner}${'</td></tr></table>'.repeat(depth)}`
+      );
+      expect(countOf(xml, 'w:vMerge w:val="continue"')).toBeLessThan(3500);
+      expect(textOf(xml)).toHaveLength(162);
+    }, 60_000);
+
+    test('a table in a layout table keeps its row spans', async () => {
+      const inner = `<table><tr>${'<td rowspan="100">a</td>'.repeat(
+        60
+      )}<td>b</td></tr>${'<tr><td>b</td></tr>'.repeat(99)}</table>`;
+      const { xml } = await convert(`<table><tr><td>${inner}</td></tr></table>`);
+      expect(countOf(xml, 'w:vMerge w:val="continue"')).toBe(60 * 99);
+    }, 60_000);
 
     test('a chart of a year with one task keeps its days', async () => {
       const months = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
