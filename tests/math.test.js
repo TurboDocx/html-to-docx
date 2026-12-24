@@ -1,6 +1,8 @@
 // Unit tests for MathML (<math>) support
 // Equations are converted to OMML through the user-supplied `math.converter` option.
 
+import JSZip from 'jszip';
+
 import HTMLtoDOCX from '../index';
 import { parseDOCX } from './helpers/docx-assertions';
 
@@ -49,6 +51,41 @@ describe('MathML support', () => {
       expect(warnSpy).not.toHaveBeenCalled();
     });
 
+    // An element the converter has never heard of shows what "no MathML support" looks like. The
+    // minifier does know <math>, so it is left out here.
+    test.each([
+      ['a paragraph', (eq) => `<p>a ${eq} b</p>`],
+      ['bold text', (eq) => `<p><strong>a ${eq}</strong> b</p>`],
+      ['a heading', (eq) => `<h2>a ${eq}</h2>`],
+      ['a list', (eq) => `<ul><li>a ${eq}</li></ul>`],
+      ['a table cell', (eq) => `<table><tr><td>${eq}</td></tr></table>`],
+      ['a figure', (eq) => `<figure>${eq}</figure>`],
+      ['the body', (eq) => `<p>a</p>${eq}<p>b</p>`],
+    ])('treats <math> in %s as any unknown element', async (_place, html) => {
+      const xmlOf = async (tagName, options) =>
+        bodyXml(
+          await parseDOCX(
+            await HTMLtoDOCX(
+              html(`<${tagName} display="block"><mi>x</mi><mn>2</mn></${tagName}>`),
+              null,
+              { deterministicIds: true, preprocessing: { skipHTMLMinify: true }, ...options }
+            )
+          )
+        );
+      await expect(xmlOf('math', {})).resolves.toBe(await xmlOf('unknown', {}));
+      await expect(xmlOf('math', { browserLayout: true })).resolves.toBe(
+        await xmlOf('unknown', { browserLayout: true })
+      );
+    });
+
+    test('minifies equations as before', async () => {
+      const html = '<p><strong>Let <math><mi>x</mi></math></strong> be</p>';
+      const xml = bodyXml(await parseDOCX(await HTMLtoDOCX(html)));
+      const runs = [...xml.matchAll(/<w:t(?: [^>]*)?>([^<]*)/g)].map(([, run]) => run);
+      // 1.24.0 lost the last space here; keeping it needs a converter.
+      expect(runs).toStrictEqual(['Let ', 'x', 'be']);
+    });
+
     test('a converter that is not a function counts as none', async () => {
       const html = `<p>a <math ${MATHML_NS}><mi>x</mi></math> b</p>`;
       const options = { deterministicIds: true };
@@ -94,6 +131,35 @@ describe('MathML support', () => {
       expect(converter.mock.calls[0][0]).toBe(
         '<math xmlns="http://www.w3.org/1998/Math/MathML"><mi>a</mi><mspace width="1em"/><mo>≤</mo><mi>b</mi></math>'
       );
+    });
+
+    test('keeps attributes that matter in MathML, with their quotes escaped', async () => {
+      const converter = jest.fn(stubConverter);
+      await convert(
+        `<p><math ${MATHML_NS} dir="rtl" id="e" data-a="1" aria-label="l"><mpadded width="2em" height="1em">` +
+          `<mo data-b="2" stretchy='a"&lt;b' accent="&#x27E8;&amp;lt;">(</mo></mpadded></math></p>`,
+        converter
+      );
+      const [[mathml]] = converter.mock.calls;
+      [
+        'dir="rtl"',
+        'width="2em"',
+        'height="1em"',
+        'stretchy="a&quot;&lt;b"',
+        'accent="⟨&amp;lt;"',
+      ].forEach((kept) => {
+        expect(mathml).toContain(kept);
+      });
+      expect(mathml).not.toMatch(/ (?:id|data-a|data-b|aria-label)=/);
+    });
+
+    test('reads tag names and the display value in any case', async () => {
+      const converter = jest.fn(stubConverter);
+      await convert('<MATH display="BLOCK"><MI>x</MI></MATH>', converter);
+      expect(converter.mock.calls[0]).toStrictEqual([
+        expect.stringContaining('<mi>x</mi>'),
+        { display: true },
+      ]);
     });
 
     test('drops insignificant whitespace between MathML elements', async () => {
@@ -167,9 +233,54 @@ describe('MathML support', () => {
         'td (direct child)',
         `<table><tr><td><math ${MATHML_NS}><mi>x</mi></math></td></tr></table>`,
       ],
+      ['td in tfoot', `<table><tfoot><tr><td><math><mi>x</mi></math></td></tr></tfoot></table>`],
+      ['h2', '<h2>Let <math><mi>x</mi></math></h2>'],
+      ['blockquote', '<blockquote>Let <math><mi>x</mi></math></blockquote>'],
+      ['pre', '<pre>Let <math><mi>x</mi></math></pre>'],
+      ['sub', '<p>a<sub><math><mi>x</mi></math></sub></p>'],
+      ['section', '<section><math><mi>x</mi></math></section>'],
+      ['div', '<div style="color: red">Let <math><mi>x</mi></math></div>'],
     ])('renders equations nested in <%s>', async (_name, html) => {
       const parsed = await convert(html);
-      expect(bodyXml(parsed)).toContain('<m:t>x</m:t>');
+      const xml = bodyXml(parsed);
+      // Once, as an equation: its text must not also be written as a run.
+      expect(xml.match(/<m:oMath[\s>]/g)).toHaveLength(1);
+      expect(xml).toContain('<m:t>x</m:t>');
+      expect(xml).not.toMatch(/<w:t[^>]*>x</);
+    });
+
+    test('converts equations in every header and footer', async () => {
+      const band = (text) => `<p><strong>${text} <math><mi>${text}</mi></math></strong> end</p>`;
+      const docx = await HTMLtoDOCX(
+        '<p>body</p>',
+        band('header'),
+        {
+          header: true,
+          footer: true,
+          firstPage: { headerHTML: band('firstHeader'), footerHTML: band('firstFooter') },
+          math: { converter: stubConverter },
+        },
+        band('footer')
+      );
+      const zip = await JSZip.loadAsync(docx);
+      const parts = await Promise.all(
+        zip.file(/word\/(?:header|footer)\d+\.xml/).map((part) => part.async('string'))
+      );
+      const xml = parts.join('').replaceAll(/\s*\n\s*/g, '');
+      ['header', 'footer', 'firstHeader', 'firstFooter'].forEach((text) => {
+        expect(xml).toContain(`<m:t>${text}</m:t>`);
+      });
+      // The space after the bold text survives in all four.
+      expect(xml.match(/> end</g)).toHaveLength(4);
+    });
+
+    test('converts equations when minification is skipped', async () => {
+      const xml = bodyXml(
+        await convert('<p>Let <math><mi>x</mi></math></p>', stubConverter, {
+          preprocessing: { skipHTMLMinify: true },
+        })
+      );
+      expect(xml).toContain('<m:t>x</m:t>');
     });
 
     test('keeps the space after an inline element that ends with an equation', async () => {
@@ -283,18 +394,36 @@ describe('MathML support', () => {
       expect(converter).not.toHaveBeenCalled();
     });
 
-    test.each(['0', '99'])(
+    test.each(['0', ':0', 'id:0', '99'])(
       'markup that imitates the internal placeholder is left alone (%s)',
-      async (index) => {
+      async (value) => {
         const converter = jest.fn(stubConverter);
-        const parsed = await convert(
-          `<p><span data-html-to-docx-math="${index}"></span>a <math ${MATHML_NS}><mi>x</mi></math></p>`,
-          converter
+        const xml = bodyXml(
+          await convert(
+            `<p><span data-math="${value}"></span>a <math ${MATHML_NS}><mi>x</mi></math></p>`,
+            converter
+          )
         );
         expect(converter).toHaveBeenCalledTimes(1);
-        expect(bodyXml(parsed)).not.toContain('undefined');
+        expect(xml.match(/<m:oMath[\s>]/g)).toHaveLength(1);
+        expect(xml).not.toContain('undefined');
       }
     );
+
+    test('markup inside an equation stays text, whatever the converter returns', async () => {
+      const xml = bodyXml(
+        await convert('<p><math><mi>&lt;/m:t&gt;&lt;w:evil/&gt;</mi></math></p>', (mathml) =>
+          stubConverter(mathml).replaceAll('&lt;', '<').replaceAll('&gt;', '>')
+        )
+      );
+      expect(xml).not.toContain('<w:evil');
+    });
+
+    test('an empty equation leaves the text around it', async () => {
+      const xml = bodyXml(await convert('<p>a<math></math>b</p>', () => ''));
+      expect(xml).toContain('>a<');
+      expect(xml).toContain('>b<');
+    });
 
     test('an unclosed <math> keeps the text before it', async () => {
       const parsed = await convert(`<p>before</p><p><math ${MATHML_NS}><mi>x</mi></p>`);

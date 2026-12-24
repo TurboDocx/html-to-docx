@@ -94,10 +94,11 @@ export const serializeVNodeToMathML = (vNode, isRoot = true) => {
     attributes.xmlns = MATHML_NAMESPACE;
   }
 
+  // The HTML parser decodes text, but leaves character references in attributes.
   const attributeString = Object.entries(attributes)
     .filter(([key]) => !HTML_ONLY_ATTRIBUTE_REGEX.test(key))
     .filter(([, value]) => value !== undefined && value !== null && value !== false)
-    .map(([key, value]) => ` ${key}="${escapeXmlAttribute(value)}"`)
+    .map(([key, value]) => ` ${key}="${escapeXmlAttribute(decode(String(value)))}"`)
     .join('');
 
   const content = children
