@@ -348,6 +348,12 @@ const importFragments = (parent, fragments) =>
   fragments.forEach((textFragment) => parent.import(textFragment));
 
 const buildTextDecoration = (value) => {
+  if (value.line === 'none') {
+    return fragment({ namespaceAlias: { w: namespaces.w } })
+      .ele('@w', 'u')
+      .att('@w', 'val', 'none')
+      .up();
+  }
   if (value.line === 'underline') {
     return appendUnderline({ parent: fragment({ namespaceAlias: { w: namespaces.w } }), value });
   } else if (value.line === 'line-through') {
@@ -1076,6 +1082,17 @@ const modifiedStyleAttributesBuilder = (docxDocumentInstance, vNode, attributes,
 
         if (modifiedAttributes.textDecoration) {
           value = modifiedAttributes.textDecoration;
+        }
+
+        // `none` does not undo an ancestor's line, but it does switch off a link's own underline,
+        // which comes from the Hyperlink style.
+        if (browserLayout && valueParts.includes('none')) {
+          modifiedAttributes.textDecoration = value.line ? value : { line: 'none' };
+          // eslint-disable-next-line no-continue
+          continue;
+        }
+        if (browserLayout) {
+          value = value.line === 'none' ? {} : { ...value };
         }
 
         // eslint-disable-next-line no-loop-func
@@ -2071,14 +2088,19 @@ const buildRunOrHyperLink = async (vNode, attributes, docxDocumentInstance) => {
     const hyperlinkFragment = fragment({ namespaceAlias: { w: namespaces.w, r: namespaces.r } })
       .ele('@w', 'hyperlink')
       .att('@r', 'id', `rId${relationshipId}`);
+    // browserLayout: the link's own style reaches its text, as in a browser.
+    const linkAttributes =
+      docxDocumentInstance.browserLayout && vNode.properties && vNode.properties.style
+        ? modifiedStyleAttributesBuilder(docxDocumentInstance, vNode, attributes)
+        : attributes;
 
     if (vNode.children) {
       for (let idx = 0; idx < vNode.children.length; idx++) {
         const childVNode = vNode.children[idx];
         const modifiedAttributes =
           isVNode(childVNode) && childVNode.tagName === 'img'
-            ? { ...attributes, type: 'picture', description: childVNode.properties.alt }
-            : { ...attributes };
+            ? { ...linkAttributes, type: 'picture', description: childVNode.properties.alt }
+            : { ...linkAttributes };
         modifiedAttributes.hyperlink = true;
 
         const runFragments = await buildRunOrRuns(
