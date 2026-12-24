@@ -689,9 +689,6 @@ const defaultFontSizeOf = ({ tagName, docxDocumentInstance }) => {
   );
 };
 
-// Word's limit for an indent: 22 inches, in TWIPs.
-const MAX_INDENT = 31680;
-
 // Converts a CSS text-indent to TWIPs, negative for a hanging indent. `fontSize` is the element's
 // own, in half-points. Returns undefined for values Word has no first-line indent for (a
 // percentage, a keyword), so the paragraph keeps its style's.
@@ -704,8 +701,7 @@ const textIndentToTWIP = ({ textIndent, fontSize, docxDocumentInstance }) => {
       ? docxDocumentInstance.fontSize || defaultDocumentOptions.fontSize
       : fontSize;
   const indent = unit ? HIPToTWIP(Number(count) * emSize) : absoluteLengthToTWIP(length);
-  if (!indent) return indent;
-  return Math.min(indent, MAX_INDENT) * (sign === '-' ? -1 : 1);
+  return sign === '-' && indent ? -indent : indent;
 };
 
 // A paragraph's own text-indent in TWIPs. `attributes` are the ones its other styles gave: an em is
@@ -1257,11 +1253,10 @@ const modifiedStyleAttributesBuilder = (docxDocumentInstance, vNode, attributes,
       attributes: modifiedAttributes,
       docxDocumentInstance,
     });
-    if (textIndent) {
-      modifiedAttributes.indentation = {
-        ...modifiedAttributes.indentation,
-        firstLine: textIndent,
-      };
+    // Text must stay on the page: pages hide it from the screen with `text-indent: -9999px`.
+    const firstLine = Math.max(textIndent, -(modifiedAttributes.indentation?.left || 0));
+    if (firstLine && firstLine < docxDocumentInstance.availableDocumentSpace) {
+      modifiedAttributes.indentation = { ...modifiedAttributes.indentation, firstLine };
     }
   }
 

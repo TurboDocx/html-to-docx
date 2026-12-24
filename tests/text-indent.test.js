@@ -31,9 +31,9 @@ describe('text-indent on a paragraph', () => {
     ['-20px', '300'],
     ['-1em', '220'],
   ])('%s hangs the lines after the first', async (value, twips) => {
-    await expect(indents(`<p style="text-indent: ${value}">a</p>`)).resolves.toStrictEqual([
-      `ind[hanging=${twips}]`,
-    ]);
+    await expect(
+      indents(`<p style="margin-left: 40px; text-indent: ${value}">a</p>`)
+    ).resolves.toStrictEqual([`ind[left=600 hanging=${twips}]`]);
   });
 
   it.each(['0', '-0', '0px', '10%', '20', 'auto', 'inherit', '2em hanging', 'px', '-'])(
@@ -80,16 +80,21 @@ describe('text-indent on a paragraph', () => {
   });
 });
 
-describe('a text-indent beyond what Word allows', () => {
-  it.each(['100000px', '99999999999999999999999px', `${'9'.repeat(400)}em`])(
-    'stops at 22 inches: %#',
+describe('a text-indent that would hide the text', () => {
+  it.each(['-9999px', '-2em', `-${'9'.repeat(400)}em`])(
+    'goes no further than the margin of the paragraph: %#',
     async (value) => {
-      await expect(indents(`<p style="text-indent: ${value}">a</p>`)).resolves.toStrictEqual([
-        'ind[firstLine=31680]',
-      ]);
-      await expect(indents(`<p style="text-indent: -${value}">a</p>`)).resolves.toStrictEqual([
-        'ind[hanging=31680]',
-      ]);
+      await expect(indents(`<p style="text-indent: ${value}">a</p>`)).resolves.toStrictEqual([]);
+      await expect(
+        indents(`<p style="margin-left: 20px; text-indent: ${value}">a</p>`)
+      ).resolves.toStrictEqual(['ind[left=300 hanging=300]']);
+    }
+  );
+
+  it.each(['9999px', '99999999999999999999999px', `${'9'.repeat(400)}em`])(
+    'is left out when it is wider than the page: %#',
+    async (value) => {
+      await expect(indents(`<p style="text-indent: ${value}">a</p>`)).resolves.toStrictEqual([]);
     }
   );
 });
@@ -114,17 +119,17 @@ describe('text-indent on a container', () => {
   it('gives way to the indent of the paragraph', async () => {
     await expect(
       indents(
-        '<div style="text-indent: 40px"><p style="text-indent: 0">a</p><p style="text-indent: -10px">b</p></div>'
+        '<div style="text-indent: 40px"><p style="text-indent: 0">a</p><p style="text-indent: 10px">b</p></div>'
       )
-    ).resolves.toStrictEqual(['ind[hanging=150]']);
+    ).resolves.toStrictEqual(['ind[firstLine=150]']);
   });
 
   it('is inherited as a length: an em is that of the container', async () => {
     await expect(
       indents(
-        '<div style="font-size: 20pt; text-indent: 2em"><p style="font-size: 10pt">a</p></div><div style="text-indent: -1em"><h1>b</h1></div>'
+        '<div style="font-size: 20pt; text-indent: 2em"><p style="font-size: 10pt">a</p></div><div style="text-indent: 1em"><h1>b</h1></div>'
       )
-    ).resolves.toStrictEqual(['ind[firstLine=800]', 'ind[hanging=220]']);
+    ).resolves.toStrictEqual(['ind[firstLine=800]', 'ind[firstLine=220]']);
   });
 });
 
