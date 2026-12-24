@@ -1,8 +1,8 @@
 import { dataUrl, pngUrl } from '../../helpers/images';
 
 /**
- * Probes for the production guard (tests/production-guard.test.js): a small document for each option
- * and each data-* attribute 1.24.0 has, which the older corpus never uses. A new option or attribute
+ * Probes for the production guard (tests/production): a small document for each option
+ * and each data-* attribute, which the older corpus never uses. A new option or attribute
  * gets a probe here once a release carries it.
  *
  * Each value is `{ html, header, footer, options }`.
@@ -73,6 +73,7 @@ const pictures = {
 };
 
 const text = {
+  preformatted: '<pre>a\n  b</pre>',
   lineBreaksInline: '<p><strong>a<br>b</strong></p><pre>c<br>d</pre>',
   lineHeights:
     '<p style="line-height:1.5">a</p><p style="line-height:150%">b</p><p style="line-height:20px">c</p><p style="line-height:14pt">d</p><p style="line-height:2em">e</p><p style="line-height:1.5rem">f</p><p style="line-height:normal">g</p>',

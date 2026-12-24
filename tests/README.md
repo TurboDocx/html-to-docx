@@ -3,12 +3,12 @@
 A change here must not change the documents callers already get, unless it says so. Four layers check
 that:
 
-| Layer | What it catches | Where |
-| --- | --- | --- |
-| Production guard | Any difference from the release in production, in any part of the package | `production-guard.test.js` |
-| Older callers | A caller of 1.23.3 who passes none of the newer options getting another document | `zero-regression.test.js` |
-| Structure | Markup Word repairs or drops, in every document any suite converts | `helpers/check-every-document.js` |
-| Behaviour | What one element, style or option becomes | every other suite |
+| Layer            | What it catches                                                                  | Where                               |
+| ---------------- | -------------------------------------------------------------------------------- | ----------------------------------- |
+| Production guard | Any difference from npm's latest release, in any part of the package             | `production/same-documents.test.js` |
+| Older callers    | A caller of 1.23.3 who passes none of the newer options getting another document | `zero-regression.test.js`           |
+| Structure        | Markup Word repairs or drops, in every document any suite converts               | `helpers/check-every-document.js`   |
+| Behaviour        | What one element, style or option becomes                                        | every other suite                   |
 
 Coverage of `index.js` and `src/` cannot go down: `jest.config.js` holds the thresholds, and
 `npm run test:all`, which CI runs on every pull request, fails under them.
@@ -16,12 +16,13 @@ Coverage of `index.js` and `src/` cannot go down: `jest.config.js` holds the thr
 ## Running
 
 ```bash
-npm run test:unit                         # every suite
+npm run test:unit                         # every suite but the production guard
 npm run test:unit:coverage                # the same, with coverage and its thresholds
 npx jest tests/content.test.js            # one suite
-npx jest tests/production-guard.test.js   # only the comparison with production
+npm run test:production                   # the comparison with npm's latest release
+npm run test:production:stale             # intended differences that release already has
 RENDER_TESTS=1 npx jest libreoffice       # needs LibreOffice and Ghostscript; CI has a job for it
-npm run test:all                          # what CI runs: all of it, then the examples
+npm run test:all                          # the unit suites with coverage, then the examples
 ```
 
 `npx jest --coverage <one suite>` always fails the thresholds: they are for the whole run.
@@ -50,20 +51,33 @@ it('writes bold text', async () => {
 ```
 
 No test may use the network: mock `axios`, or serve the file from the test as
-`production-guard.test.js` does.
+`production/same-documents.test.js` does.
+
+## The production guard
+
+It compares with the release npm's `latest` tag names when it runs, and prints that version. Nothing
+in this repository names it, so a release needs no commit here. `production/latest-release.js` installs
+it under `node_modules/.cache`, without its install scripts. If npm cannot be reached, the run fails,
+in CI and on your machine: a guard that skips would look like one that passed.
+
+Comparing with 1.23.3 is another promise, that callers who use none of the newer options keep their
+documents, so `zero-regression.test.js` stays on that version.
 
 ## When the output is meant to change
 
-`production-guard.test.js` fails and prints the lines that differ. If that is the point of the change,
-declare it in `fixtures/production-guard/intended-differences.js`: the case, the part, the text the
-release writes, the text this branch writes and the reason. Declare the narrowest text that covers it.
-Everything else in that part is still compared, and an entry that no longer changes anything fails the
-suite, so it cannot stay behind.
+The guard fails and prints the lines that differ. If that is the point of the change, declare it in
+`fixtures/production-guard/intended-differences.js`: the cases, the part, the text the release writes,
+the text this branch writes and the reason. Declare the narrowest text that covers it: everything else
+in that part is still compared.
+
+Once a release has the change, its entry is stale. `production/stale-differences.test.js` then fails
+and names each entry, or each case of one, to delete. It has a CI job of its own, "Stale intended
+differences", because a new release turns it red on every open pull request at once. Clean up the list
+in one pull request; the others can merge meanwhile, since a stale entry does not weaken or fail the
+guard. Do not make that job a required check.
 
 Cases in `open-pull-requests.test.js` record what a named open pull request changes. The pull request
 updates or deletes its own case.
-
-After a release, bump the `h2d-prod` devDependency to it and empty the list of intended differences.
 
 ## When the structure check fails
 
@@ -122,12 +136,14 @@ test('should create document with correct content', async () => {
 ### Performance Characteristics
 
 **Lazy Parsing:**
+
 - Properties parsed on-demand (only when accessed)
 - Cached after first access
 - ~50% faster for tests that only check text content
 - Same speed for tests that check all properties
 
 **Example:**
+
 ```javascript
 const parsed = await parseDOCX(docx);
 
@@ -144,6 +160,7 @@ console.log(parsed.paragraphs[0].properties.alignment);
 ### Available Assertions
 
 #### Paragraph Assertions
+
 - `assertParagraphCount(parsed, count)` - Verify number of paragraphs
 - `assertParagraphText(parsed, index, expectedText)` - Verify paragraph text
 - `assertParagraphAlignment(parsed, index, alignment)` - Verify alignment (left, center, right, both)
@@ -151,34 +168,37 @@ console.log(parsed.paragraphs[0].properties.alignment);
 - `assertAllParagraphsHaveProperty(parsed, propertyName, value)` - Assert all paragraphs have property
 
 #### Run (Text Formatting) Assertions
+
 - `assertRunColor(parsed, paraIndex, hexColor)` - Verify text color
 - `assertRunFont(parsed, paraIndex, fontName)` - Verify font family
 
 #### Advanced Usage
+
 ```javascript
 // Direct access to parsed structure
 const parsed = await parseDOCX(docx);
 
 // Access paragraph properties
 const para = parsed.paragraphs[0];
-console.log(para.text);                    // Text content
-console.log(para.properties.alignment);    // Alignment
+console.log(para.text); // Text content
+console.log(para.properties.alignment); // Alignment
 console.log(para.properties.spacingBefore); // Spacing before (TWIPs)
-console.log(para.properties.spacingAfter);  // Spacing after (TWIPs)
+console.log(para.properties.spacingAfter); // Spacing after (TWIPs)
 
 // Access run (formatting) properties
 const run = para.runs[0];
-console.log(run.text);      // Text content
-console.log(run.font);      // Font family
-console.log(run.color);     // Color (hex)
-console.log(run.fontSize);  // Font size (half-points: 24 = 12pt)
-console.log(run.bold);      // Bold flag
-console.log(run.italic);    // Italic flag
+console.log(run.text); // Text content
+console.log(run.font); // Font family
+console.log(run.color); // Color (hex)
+console.log(run.fontSize); // Font size (half-points: 24 = 12pt)
+console.log(run.bold); // Bold flag
+console.log(run.italic); // Italic flag
 ```
 
 ### What's Supported
 
 ✅ **Supported:**
+
 - Paragraph text extraction
 - Paragraph properties (alignment, spacing)
 - Text run properties (font, color, size, bold, italic)
@@ -186,6 +206,7 @@ console.log(run.italic);    // Italic flag
 - Complex nested HTML structures
 
 ❌ **Not Currently Supported:**
+
 - Headers/footers (word/header1.xml)
 - Styles.xml parsing
 - Table validation
@@ -196,23 +217,26 @@ console.log(run.italic);    // Italic flag
 ### Implementation Details
 
 **Regex vs XML Parser:**
+
 - Uses regex for performance (10x faster than xmlbuilder2)
 - Trade-off: Less robust for malformed XML
 - Acceptable: Test DOCX files are always well-formed
 
 **Lazy Parsing Implementation:**
+
 ```javascript
 class LazyParagraph {
   get text() {
     if (this._text === null) {
-      this._text = extractText(this.xml);  // Parse on first access
+      this._text = extractText(this.xml); // Parse on first access
     }
-    return this._text;  // Return cached value
+    return this._text; // Return cached value
   }
 }
 ```
 
 **Regex Constants:**
+
 - Defined in `constants.js` to avoid recompilation
 - Performance: 10 paragraphs = 1 regex compilation instead of 10
 
@@ -225,6 +249,7 @@ class LazyParagraph {
 ### Future Enhancements
 
 **Not implemented (document for future):**
+
 - Test-level caching for identical HTML inputs
 - More assertion helpers (tables, images, hyperlinks)
 - Debugging utilities (`dumpParagraph()`, `dumpStructure()`)

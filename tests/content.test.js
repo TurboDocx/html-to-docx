@@ -560,19 +560,30 @@ describe('table cells', () => {
     ).resolves.toStrictEqual([`tcMar{${sides.join(' ')}}`]);
   });
 
-  it.each(
-    both([
-      {
-        css: 'color: red; background: yellow; font-weight: bold; font-size: 20px; font-family: Arial',
-        cell: `tcPr{shd[val=clear fill=ffff00]} p{${PLAIN} r{rPr{rFonts[ascii=Arial hAnsi=Arial] b color[val=ff0000] sz[val=30]} t"a"}}`,
-      },
+  const styledRow = (fonts) => ({
+    css: 'color: red; background: yellow; font-weight: bold; font-size: 20px; font-family: Arial',
+    cell: `tcPr{shd[val=clear fill=ffff00]} p{${PLAIN} r{rPr{rFonts[${fonts}] b color[val=ff0000] sz[val=30]} t"a"}}`,
+  });
+
+  it.each([
+    {
+      ...styledRow('ascii=Arial hAnsi=Arial'),
+      layout: 'default layout',
+      layoutOptions: {},
+    },
+    {
+      ...styledRow('ascii=Arial hAnsi=Arial eastAsia=Arial'),
+      layout: 'browserLayout',
+      layoutOptions: { browserLayout: true },
+    },
+    ...both([
       // These do not reach the cells of the row.
       {
         css: 'font-weight: 700; font-style: italic; text-decoration: underline; text-align: right',
         cell: `tcPr p{${PLAIN} r{rPr t"a"}}`,
       },
-    ])
-  )('$layout: of a row with $css', async ({ css, cell, layoutOptions }) => {
+    ]),
+  ])('$layout: of a row with $css', async ({ css, cell, layoutOptions }) => {
     await expect(
       convert({
         html: `<table><tr style="${css}"><td>a</td></tr></table>`,

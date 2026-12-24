@@ -17,7 +17,7 @@ import { create } from 'xmlbuilder2';
  *     exactly, since a lost space there is a real change.
  * `docProps/core.xml` (creation timestamps) is left out; other parts are compared byte for byte.
  *
- * With `strict`, for two releases that already share those fixes (the 1.24.0 guard), only prefixes,
+ * With `strict`, for two releases that already share those fixes (tests/production), only prefixes,
  * attribute order and indentation are forgiven: child order, every grid column, the place of
  * `w:sectPr`, each `w:lineRule` and `docProps/core.xml` all count.
  */

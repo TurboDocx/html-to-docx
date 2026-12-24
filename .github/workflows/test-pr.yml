@@ -33,6 +33,56 @@ jobs:
         # heading styles and TypeScript examples on the build
         run: npm run test:all
 
+  regression-guard:
+    # Every document has to come out as the release npm's `latest` tag names writes it, unless
+    # tests/fixtures/production-guard/intended-differences.js says otherwise. The release is looked up
+    # and installed when the job runs; the job fails when that does not work.
+    name: Regression guard (latest npm release)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Compare with the latest release
+        run: npm run test:production
+
+  stale-intended-differences:
+    # Fails when that list names a difference the latest release already has. Publishing a release does
+    # that to every pull request at once, so it is not part of the guard: it says to clean up the list,
+    # not that the pull request broke something. Do not make it a required check.
+    name: Stale intended differences (cleanup, not a regression)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Look for entries to delete
+        run: npm run test:production:stale
+
   render:
     # The suites that draw a document with LibreOffice and look at the page. They skip themselves
     # everywhere else, so this is the one place they run.

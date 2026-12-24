@@ -441,6 +441,15 @@ describe('what an image is', () => {
     expect(guessMimeTypeFromBase64(base64(bytes))).toBe(type);
   });
 
+  it.each([
+    [0x88, 0x50, 0x4e, 0x47],
+    [0x89, 0x51, 0x4e, 0x47],
+    [0x89, 0x50, 0x4f, 0x47],
+    [0x89, 0x50, 0x4e, 0x48],
+  ])('does not take %i %i %i %i for a PNG', (...bytes) => {
+    expect(guessMimeTypeFromBase64(base64(bytes))).toBe(false);
+  });
+
   it('reads the type off the address first, then off the bytes', () => {
     expect(getMimeType('https://example.com/a.gif', base64([0x42, 0x4d, 0, 0]))).toBe('image/gif');
     expect(getMimeType('https://example.com/a', base64([0x42, 0x4d, 0, 0]))).toBe('image/bmp');
