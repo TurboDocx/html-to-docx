@@ -18,15 +18,6 @@ describe('until the open pull requests land', () => {
     );
   });
 
-  it('#275: a <br> in <pre> or <strong> is written outside a run', async () => {
-    await expect(paragraph('<pre>a<br>b</pre>')).resolves.toBe(
-      `p{${PLAIN} r{${COURIER} t"a"} br[type=textWrapping] r{${COURIER} t"b"}}`
-    );
-    await expect(paragraph('<p><strong>a<br>b</strong></p>')).resolves.toBe(
-      `p{${PLAIN} r{rPr{b} t"a"} br[type=textWrapping] r{rPr{b} t"b"}}`
-    );
-  });
-
   it('#276: text does not take the style of the element around its paragraph', async () => {
     await expect(paragraph('<div style="color: red"><p>a</p></div>')).resolves.toBe(
       `p{${PLAIN} r{rPr t"a"}}`
