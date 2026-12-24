@@ -450,7 +450,7 @@ Full examples can be found under `example/`, including a complete
       - `'convert'` - Converts SVG to PNG for maximum compatibility with all Word versions (requires `sharp` package)
       - `'native'` - Embeds SVG natively for Office 2019+ (preserves vector quality)
   - `math` <?[Object]>
-    - `converter` <?[Function]> `(mathml: string, context: { display: boolean }) => string | Promise<string>` converts one MathML equation to OMML (must return markup starting with `<m:oMath>` or `<m:oMathPara>`). Without it, `<math>` elements are exported as plain text. See [Math (MathML) Support](#math-mathml-support).
+    - `converter` <?[Function]> `(mathml: string, context: { display: boolean }) => string | Promise<string>` converts one MathML equation to OMML (must return markup starting with `<m:oMath>` or `<m:oMathPara>`). MathML support is off without it. See [Math (MathML) Support](#math-mathml-support).
 - `footerHTMLString` <[String]> clean html string equivalent of footer. Defaults to `<p></p>` if footer flag is `true`.
 
 ### Returns
@@ -795,7 +795,7 @@ For more RTL examples, check `example/react-example/src/example-rtl.js`.
 
 ## Math (MathML) Support
 
-`<math>` elements are exported as **native Word equations** (OMML), editable in Word's equation editor. Inline equations stay in the flow of their paragraph; `display="block"` equations become centered equation paragraphs (`<m:oMathPara>`). Equations work inside paragraphs, inline formatting (`<strong>`, `<span>`, `<a>`…), lists, table cells and right-to-left text.
+With a `math.converter`, `<math>` elements are exported as **native Word equations** (OMML), editable in Word's equation editor. Without one, MathML is not supported and the output does not change. Inline equations stay in the flow of their paragraph; `display="block"` equations become centered equation paragraphs (`<m:oMathPara>`). Equations work inside paragraphs, inline formatting (`<strong>`, `<span>`, `<a>`…), lists, table cells and right-to-left text.
 
 Word does not read MathML, so each equation has to be converted to OMML. No converter is bundled with this package: you choose one and pass it as `math.converter`. For example with [`mathml2omml`](https://www.npmjs.com/package/mathml2omml):
 
@@ -829,7 +829,8 @@ How the converter is called:
 
 - It receives one `<math>` element serialized as XML, with the MathML namespace, entities decoded and HTML-only attributes (`class`, `style`, `data-*`…) removed, plus `{ display }` (`true` for `display="block"`).
 - It may return a string or a Promise. The output is normalized: missing namespace declarations are added, raw `<`/`>`/`&` inside `<m:t>` are escaped, and inline output is wrapped in `<m:oMathPara>` for display equations.
-- If no converter is configured, if it throws, or if it returns something that is not well-formed OMML, the equation falls back to its plain text content (and a warning is logged). Equation content is never silently dropped.
+- If it throws, or returns something that is not well-formed OMML, the equation falls back to its plain text content and a warning is logged.
+- KaTeX writes each equation twice by default, as MathML and as HTML. Render with `output: 'mathml'` so that it appears once.
 
 > **Note:** the license of the converter you pick applies to your application. `mathml2omml` is LGPL-3.0, which is why it is not a dependency of this package.
 

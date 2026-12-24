@@ -11,7 +11,7 @@ import { isVNode, isVText } from '../vdom/index';
 import { parseDataUrl, downloadAndCacheImage, buildImage, measureImage } from '../utils/image';
 
 import namespaces from '../namespaces';
-import { buildMath } from '../utils/math';
+import { buildMath, isEquation } from '../utils/math';
 import {
   rgbToHex,
   hslToHex,
@@ -1881,7 +1881,7 @@ const buildRun = async (vNode, attributes, docxDocumentInstance) => {
           // do not slice and concat children since this is already accounted for in the buildRunOrRuns function
           // eslint-disable-next-line no-continue
           continue;
-        } else if (tempVNode.tagName === 'img' || tempVNode.tagName === 'math') {
+        } else if (tempVNode.tagName === 'img' || isEquation(tempVNode, docxDocumentInstance)) {
           // Handles the cases like
           // <strong>Inside strong <img src=""/></strong>
           // <strong><img src=""/></strong>
@@ -2069,7 +2069,7 @@ const buildRun = async (vNode, attributes, docxDocumentInstance) => {
 
 const buildRunOrRuns = async (vNode, attributes, docxDocumentInstance) => {
   // MathML equation: emitted as <m:oMath> / <m:oMathPara> next to the surrounding runs
-  if (isVNode(vNode) && vNode.tagName === 'math') {
+  if (isEquation(vNode, docxDocumentInstance)) {
     return buildMath(vNode, docxDocumentInstance, buildRunProperties({ ...attributes }));
   }
 
@@ -3002,7 +3002,7 @@ const buildParagraph = async (vNode, attributes, docxDocumentInstance) => {
   checklistMarkerRuns.forEach((markerRunFragment) => paragraphFragment.import(markerRunFragment));
   // <math> children are MathML, not paragraph content: equations take the single-node
   // path below, which hands the whole element to buildRunOrRuns -> buildMath.
-  if (isVNode(vNode) && vNodeHasChildren(vNode) && vNode.tagName !== 'math') {
+  if (isVNode(vNode) && vNodeHasChildren(vNode) && !isEquation(vNode, docxDocumentInstance)) {
     if (
       [
         'span',

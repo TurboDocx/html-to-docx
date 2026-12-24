@@ -16,8 +16,8 @@ import { isVNode, isVText } from '../vdom/index';
  * implementations carry licenses that are not compatible with bundling into this
  * MIT package. Users plug in the converter of their choice, e.g. `mathml2omml`.
  *
- * Without a converter, or when conversion fails, the equation is emitted as a plain
- * text run so its content is never silently dropped.
+ * Without a converter nothing changes: <math> is handled like any unknown element. When a
+ * conversion fails, the equation is emitted as a plain text run.
  */
 
 const MATHML_NAMESPACE = 'http://www.w3.org/1998/Math/MathML';
@@ -32,6 +32,28 @@ const escapeXmlText = (text) =>
   String(text).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 
 const escapeXmlAttribute = (value) => escapeXmlText(value).replaceAll('"', '&quot;');
+
+// Alternative forms of an equation, such as its LaTeX source; browsers do not show them.
+const ANNOTATION_TAGS = new Set(['annotation', 'annotation-xml']);
+
+// An equation opened before the previous one is closed.
+const NESTED_EQUATION_REGEX = /<m:oMath[\s>](?:(?!<\/m:oMath>)[\s\S])*?<m:oMath[\s>]/;
+
+/**
+ * Whether `math` options hold a usable converter. MathML support is off without one.
+ * @param {Object} math - the `math` document option
+ * @returns {boolean} true when equations are converted
+ */
+export const hasMathConverter = (math) => typeof math?.converter === 'function';
+
+/**
+ * Whether vNode is an equation to convert.
+ * @param {Object} vNode - VNode or VText
+ * @param {Object} docxDocumentInstance - document being built
+ * @returns {boolean} true for a <math> element when a converter is configured
+ */
+export const isEquation = (vNode, docxDocumentInstance) =>
+  isVNode(vNode) && vNode.tagName === 'math' && hasMathConverter(docxDocumentInstance?.math);
 
 /**
  * Serializes the text of a MathML text node. Whitespace between MathML elements is
@@ -98,7 +120,7 @@ export const getMathTextContent = (vNode) => {
   if (isVText(vNode)) {
     return vNode.text;
   }
-  if (!isVNode(vNode) || !vNode.children) {
+  if (!isVNode(vNode) || !vNode.children || ANNOTATION_TAGS.has(vNode.tagName)) {
     return '';
   }
   return vNode.children.map((child) => getMathTextContent(child)).join('');
@@ -183,6 +205,9 @@ export const buildOmmlFragment = (omml, display) => {
   }
 
   normalized = escapeOmmlText(normalized);
+  if (NESTED_EQUATION_REGEX.test(normalized)) {
+    throw new Error('Word does not allow an equation inside another');
+  }
 
   if (display && !/^<m:oMathPara[\s>/]/.test(normalized)) {
     // Namespace declarations move to the new root so the inner element stays valid.
@@ -199,7 +224,7 @@ export const buildOmmlFragment = (omml, display) => {
 };
 
 /**
- * Builds a plain text run used when no converter is configured or conversion fails.
+ * Builds a plain text run used when conversion fails.
  * @param {string} text - text of the run
  * @param {Object} runPropertiesFragment - optional <w:rPr> fragment
  * @returns {Object} xmlbuilder2 fragment
@@ -214,8 +239,6 @@ const buildFallbackRun = (text, runPropertiesFragment) => {
   return runFragment;
 };
 
-let warnedAboutMissingConverter = false;
-
 /**
  * Converts a <math> VNode into a DOCX fragment.
  * @param {Object} vNode - the <math> VNode
@@ -225,23 +248,13 @@ let warnedAboutMissingConverter = false;
  */
 export const buildMath = async (vNode, docxDocumentInstance, runPropertiesFragment = null) => {
   const display = isDisplayMath(vNode);
-  const converter = docxDocumentInstance?.math?.converter;
   const textContent = getMathTextContent(vNode).replaceAll(/\s+/g, ' ').trim();
-
-  if (typeof converter !== 'function') {
-    if (!warnedAboutMissingConverter) {
-      warnedAboutMissingConverter = true;
-      console.warn(
-        '[html-to-docx] <math> found but no math.converter configured; ' +
-          'equations are exported as plain text. See the "Math (MathML)" section of the README.'
-      );
-    }
-    return buildFallbackRun(textContent, runPropertiesFragment);
-  }
 
   try {
     // The converter may be synchronous or return a Promise.
-    const omml = await converter(serializeVNodeToMathML(vNode), { display });
+    const omml = await docxDocumentInstance.math.converter(serializeVNodeToMathML(vNode), {
+      display,
+    });
     return buildOmmlFragment(omml, display);
   } catch (error) {
     console.warn(`[html-to-docx] MathML conversion failed, using plain text: ${error.message}`);

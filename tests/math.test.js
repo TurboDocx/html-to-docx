@@ -37,17 +37,26 @@ describe('MathML support', () => {
   });
 
   describe('without a converter', () => {
-    test('keeps the equation content as plain text instead of dropping it', async () => {
-      const docx = await HTMLtoDOCX(
-        `<p>Let <math ${MATHML_NS}><mi>x</mi><mo>=</mo><mn>2</mn></math> be.</p>`
-      );
-      const parsed = await parseDOCX(docx);
-      const xml = bodyXml(parsed);
+    test('writes what it wrote before: KaTeX markup shows its HTML copy once, not the source', async () => {
+      const katex =
+        `<span class="katex-mathml"><math ${MATHML_NS}><semantics><mrow><mi>x</mi><mn>2</mn></mrow>` +
+        '<annotation encoding="application/x-tex">x^2</annotation></semantics></math></span>' +
+        '<span class="katex-html" aria-hidden="true"><b>x</b><i>2</i></span>';
+      const xml = bodyXml(await parseDOCX(await HTMLtoDOCX(`<p>Let ${katex} be</p>`)));
 
-      expect(xml).not.toContain('<m:oMath');
-      expect(xml).toContain('x=2');
-      expect(xml).toContain('Let ');
-      expect(xml).toContain(' be.');
+      const text = [...xml.matchAll(/<w:t(?: [^>]*)?>([^<]*)/g)].map(([, run]) => run).join('');
+      expect(text).toBe('Let x2 be');
+      expect(warnSpy).not.toHaveBeenCalled();
+    });
+
+    test('a converter that is not a function counts as none', async () => {
+      const html = `<p>a <math ${MATHML_NS}><mi>x</mi></math> b</p>`;
+      const options = { deterministicIds: true };
+      const without = await parseDOCX(await HTMLtoDOCX(html, null, options));
+      const withString = await parseDOCX(
+        await HTMLtoDOCX(html, null, { ...options, math: { converter: 'mml2omml' } })
+      );
+      expect(bodyXml(withString)).toBe(bodyXml(without));
     });
   });
 
@@ -126,6 +135,16 @@ describe('MathML support', () => {
       expect(xml).toMatch(/<w:p>(<w:pPr>.*?<\/w:pPr>)?<m:oMathPara[^>]*><m:oMath>/);
       expect(xml).toContain('Before');
       expect(xml).toContain('After');
+    });
+
+    test('exports an equation inside a <figure>', async () => {
+      const xml = bodyXml(
+        await convert(
+          `<figure><math ${MATHML_NS} display="block"><mi>x</mi></math></figure>`,
+          stubConverter
+        )
+      );
+      expect(xml).toMatch(/<w:p>(?:(?!<\/w:p>)[\s\S])*<m:oMathPara/);
     });
 
     test('supports adjacent equations', async () => {
@@ -211,6 +230,21 @@ describe('MathML support', () => {
       expect(bodyXml(parsed)).toContain('<m:t>x</m:t>');
     });
 
+    test('the fallback text leaves out annotations such as the LaTeX source', async () => {
+      const failing = () => {
+        throw new Error('unsupported');
+      };
+      const xml = bodyXml(
+        await convert(
+          `<p><math ${MATHML_NS}><semantics><mi>y</mi><annotation encoding="application/x-tex">\\gamma</annotation>` +
+            '<annotation-xml encoding="MathML-Content"><ci>content</ci></annotation-xml></semantics></math></p>',
+          failing
+        )
+      );
+      expect(xml).toContain('>y<');
+      expect(xml).not.toMatch(/gamma|content/);
+    });
+
     test('falls back to plain text when the converter throws', async () => {
       const parsed = await convert(`<p>Let <math ${MATHML_NS}><mi>y</mi></math></p>`, () => {
         throw new Error('boom');
@@ -271,6 +305,22 @@ describe('MathML support', () => {
       const started = performance.now();
       await convert(`<p>x</p><!-- ${'<math '.repeat(200000)} -->${'<math '.repeat(20)}`);
       expect(performance.now() - started).toBeLessThan(5000);
+    });
+
+    test('falls back to text when an equation holds another one, which Word calls corrupt', async () => {
+      const nested =
+        '<m:oMath><m:r><m:t>a</m:t></m:r><m:oMath><m:r><m:t>b</m:t></m:r></m:oMath></m:oMath>';
+      const xml = bodyXml(
+        await convert(`<p><math ${MATHML_NS}><mi>z</mi></math></p>`, () => nested)
+      );
+      expect(xml).not.toContain('<m:oMath');
+      expect(xml).toContain('>z<');
+    });
+
+    test('accepts several equations side by side in one display equation', async () => {
+      const pair = '<m:oMathPara><m:oMath><m:r/></m:oMath><m:oMath><m:r/></m:oMath></m:oMathPara>';
+      const xml = bodyXml(await convert(`<math ${MATHML_NS} display="block"/>`, () => pair));
+      expect(xml.match(/<m:oMath>/g)).toHaveLength(2);
     });
 
     test('falls back to text when the converter returns more than one element', async () => {

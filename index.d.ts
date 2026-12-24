@@ -152,7 +152,7 @@ declare namespace HTMLtoDOCX {
             /**
              * Converts one MathML equation (a `<math>` element serialized as XML) to OMML.
              * Must return a string starting with `<m:oMath>` or `<m:oMathPara>`.
-             * Without a converter, equations are exported as plain text.
+             * MathML support is off without a converter.
              */
             converter?: (
                 mathml: string,
