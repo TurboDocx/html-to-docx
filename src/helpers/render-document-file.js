@@ -285,7 +285,7 @@ const cascadeToSublists = ({ listNode, docxDocumentInstance }) => {
     });
 };
 
-export const buildList = async (vNode, docxDocumentInstance, xmlFragment) => {
+export const buildList = async ({ vNode, docxDocumentInstance, xmlFragment, tableDepth = 0 }) => {
   const listElements = [];
 
   let vNodeObjects = [
@@ -351,6 +351,7 @@ export const buildList = async (vNode, docxDocumentInstance, xmlFragment) => {
         {
           maximumWidth: docxDocumentInstance.availableDocumentSpace,
           rowCantSplit: docxDocumentInstance.tableRowCantSplit,
+          tableDepth,
         },
         docxDocumentInstance
       );
@@ -877,7 +878,7 @@ async function findXMLEquivalent(docxDocumentInstance, vNode, xmlFragment, image
       return;
     case 'ol':
     case 'ul':
-      await buildList(vNode, docxDocumentInstance, xmlFragment);
+      await buildList({ vNode, docxDocumentInstance, xmlFragment });
       return;
     case 'img':
       const imageFragment = await buildImage(docxDocumentInstance, vNode, null, imageOptions);

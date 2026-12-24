@@ -4397,7 +4397,12 @@ const buildTableCell = async (
       } else if (isVNode(childVNode) && ['ul', 'ol'].includes(childVNode.tagName)) {
         // render list in table
         if (vNodeHasChildren(childVNode)) {
-          await buildList(childVNode, docxDocumentInstance, tableCellFragment);
+          await buildList({
+            vNode: childVNode,
+            docxDocumentInstance,
+            xmlFragment: tableCellFragment,
+            tableDepth: (attributes.tableDepth || 0) + 1,
+          });
           cellHasContent = true;
         }
       } else if (isVNode(childVNode) && childVNode.tagName === 'table') {

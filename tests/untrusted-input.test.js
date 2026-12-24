@@ -248,17 +248,26 @@ describe('untrusted HTML', () => {
       expect(countOf(xml, 'w:vMerge w:val="restart"')).toBe(150);
     });
 
-    test('deep nesting, where each cell costs more, leaves less to fill', async () => {
-      const depth = 40;
-      const inner = `<table><tr>${'<td rowspan="999">a</td>'.repeat(
-        62
-      )}</tr>${'<tr><td>b</td></tr>'.repeat(100)}</table>`;
-      const { xml } = await convert(
-        `${'<table><tr><td>'.repeat(depth)}${inner}${'</td></tr></table>'.repeat(depth)}`
-      );
-      expect(countOf(xml, 'w:vMerge w:val="continue"')).toBeLessThan(3500);
-      expect(textOf(xml)).toHaveLength(162);
-    }, 60_000);
+    test.each([
+      ['in cells', '', ''],
+      ['in lists in cells', '<ul><li>', '</li></ul>'],
+    ])(
+      'deep nesting %s, where each cell costs more, leaves less to fill',
+      async (_, open, close) => {
+        const depth = 40;
+        const inner = `<table><tr>${'<td rowspan="999">a</td>'.repeat(
+          62
+        )}</tr>${'<tr><td>b</td></tr>'.repeat(100)}</table>`;
+        const { xml } = await convert(
+          `${`<table><tr><td>${open}`.repeat(depth)}${inner}${`${close}</td></tr></table>`.repeat(
+            depth
+          )}`
+        );
+        expect(countOf(xml, 'w:vMerge w:val="continue"')).toBeLessThan(3500);
+        expect(textOf(xml)).toHaveLength(162);
+      },
+      60_000
+    );
 
     test('a table in a layout table keeps its row spans', async () => {
       const inner = `<table><tr>${'<td rowspan="100">a</td>'.repeat(
