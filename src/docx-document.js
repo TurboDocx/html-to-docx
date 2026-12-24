@@ -299,6 +299,7 @@ class DocxDocument {
     this.tableCellHeadings = Boolean(properties.table && properties.table.cellHeadings);
     // The document editor's layout rules (image caps, exact px borders, cell boxes); stock output when off.
     this.browserLayout = Boolean(properties.browserLayout);
+    this.parserOptions = { browserLayout: this.browserLayout };
     // The fonts of the checklist checkboxes and of the symbol bullets (browserLayout only).
     this.symbolFont = {
       checkbox:
@@ -511,18 +512,17 @@ class DocxDocument {
   }
 
   generateCoreXML() {
-    return generateXMLString(
-      generateCoreXML(
-        this.title,
-        this.subject,
-        this.creator,
-        this.keywords,
-        this.description,
-        this.lastModifiedBy,
-        this.revision,
-        this.createdAt,
-        this.modifiedAt
-      )
+    // Already serialized XML: running it through generateXMLString would escape its entities again.
+    return generateCoreXML(
+      this.title,
+      this.subject,
+      this.creator,
+      this.keywords,
+      this.description,
+      this.lastModifiedBy,
+      this.revision,
+      this.createdAt,
+      this.modifiedAt
     );
   }
 
