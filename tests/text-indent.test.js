@@ -67,11 +67,31 @@ describe('text-indent on a paragraph', () => {
     ).resolves.toStrictEqual(['ind[firstLine=600]']);
   });
 
+  it('takes a rem from the document font size, whatever the paragraph has', async () => {
+    await expect(
+      indents('<p style="font-size: 20pt; text-indent: 1rem">a</p>')
+    ).resolves.toStrictEqual(['ind[firstLine=220]']);
+  });
+
   it('takes an em from the document font size', async () => {
     await expect(
       indents('<p style="text-indent: 1em">a</p>', { fontSize: 32 })
     ).resolves.toStrictEqual(['ind[firstLine=320]']);
   });
+});
+
+describe('a text-indent beyond what Word allows', () => {
+  it.each(['100000px', '99999999999999999999999px', `${'9'.repeat(400)}em`])(
+    'stops at 22 inches: %#',
+    async (value) => {
+      await expect(indents(`<p style="text-indent: ${value}">a</p>`)).resolves.toStrictEqual([
+        'ind[firstLine=31680]',
+      ]);
+      await expect(indents(`<p style="text-indent: -${value}">a</p>`)).resolves.toStrictEqual([
+        'ind[hanging=31680]',
+      ]);
+    }
+  );
 });
 
 describe('text-indent on a heading', () => {
