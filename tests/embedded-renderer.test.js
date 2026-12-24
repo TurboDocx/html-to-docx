@@ -16,3 +16,23 @@ describe('rendering with a document object that has no parserOptions', () => {
     expect(createHTMLtoVDOM()(options, '<p>kept</p>')).toBeInstanceOf(VNode);
   });
 });
+
+describe('rendering many values with one document object', () => {
+  test('each value keeps its row spans, however many came before', async () => {
+    const htmlString = `<table><tr>${'<td rowspan="50">o</td>'.repeat(
+      63
+    )}<td>a</td></tr>${'<tr><td>a</td></tr>'.repeat(49)}</table>`;
+    const documentObject = {
+      htmlString,
+      availableDocumentSpace: 9360,
+      tableBorders: { size: 0, stroke: 'single', color: '000000' },
+    };
+    const rendered = [];
+    for (let index = 0; index < 12; index += 1) {
+      // eslint-disable-next-line no-await-in-loop -- one after the other, as such code does
+      const xml = await renderDocumentFile(documentObject);
+      rendered.push(xml.toString());
+    }
+    expect(new Set(rendered).size).toBe(1);
+  }, 60_000);
+});

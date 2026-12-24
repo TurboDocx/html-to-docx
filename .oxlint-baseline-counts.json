@@ -803,7 +803,7 @@
   "unicorn/prefer-structured-clone": {
     "src/constants.js": 1,
     "src/helpers/render-document-file.js": 1,
-    "src/helpers/xml-builder.js": 9
+    "src/helpers/xml-builder.js": 8
   },
   "unicorn/prefer-ternary": {
     "src/helpers/xml-builder.js": 1,
