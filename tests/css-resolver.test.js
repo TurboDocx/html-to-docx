@@ -121,13 +121,13 @@ describe('CSS resolver - cascade and specificity', () => {
 describe('CSS resolver - embedded <style> tags', () => {
   test('<style> rules are applied to the document body', () => {
     const html = '<style>p { color: teal; }</style><p>hi</p>';
-    const vtree = convertHTML({ browserLayout: true }, html);
+    const vtree = convertHTML({ css: '' }, html);
     expect(styleOf(findNode(vtree, 'p')).color).toBe('teal');
   });
 
   test('<style> element is stripped so its text does not leak as content', () => {
     const html = '<style>p { color: teal; }</style><p>hi</p>';
-    const vtree = convertHTML({ browserLayout: true }, html);
+    const vtree = convertHTML({ css: '' }, html);
     expect(collectTagNames(vtree)).not.toContain('style');
   });
 
@@ -217,5 +217,44 @@ describe('CSS resolver - module API (applyStylesheet / extractAndStripStyleTags)
     const css = extractAndStripStyleTags({ dom });
     expect(css).toContain('color:red');
     expect(selectAll('style', dom)).toHaveLength(0);
+  });
+});
+
+describe('CSS resolver - what a stylesheet may hold', () => {
+  const colorOf = ({ css, html = '<p>t</p>' }) =>
+    findNode(convertHTML({ css }, html), 'p').properties.style?.color;
+
+  test.each([
+    ['media="print"', undefined],
+    ['type="text/x-template"', undefined],
+    ['media="screen"', 'red'],
+    ['media="all" type="text/css"', 'red'],
+    ['', 'red'],
+  ])('a <style %s> applies only when it is CSS for the screen', (attributes, expected) => {
+    expect(
+      colorOf({ css: '', html: `<style ${attributes}>p { color: red; }</style><p>t</p>` })
+    ).toBe(expected);
+  });
+
+  test('a <style> that does not apply is still left out of the text', () => {
+    const vtree = convertHTML({ css: '' }, '<style media="print">p {}</style><p>t</p>');
+    expect(findNode(vtree, 'style')).toBeNull();
+  });
+
+  test('property names are read in any case', () => {
+    expect(colorOf({ css: 'p { COLOR: red; }' })).toBe('red');
+  });
+
+  test.each([
+    ['a value nested too deep', `p { width: ${'('.repeat(5000)}1px${')'.repeat(5000)}; }`],
+    ['a selector nested too deep', `${':not('.repeat(5000)}p${')'.repeat(5000)} { color: red; }`],
+  ])('%s does not stop the conversion', (_, css) => {
+    expect(() => convertHTML({ css }, '<p>t</p>')).not.toThrow();
+  });
+
+  test('a property set by many rules is kept once', () => {
+    const { children: dom } = parseDocument('<p>t</p>');
+    applyStylesheet({ dom, css: 'p { color: red; margin: 0; } p { color: blue; }' });
+    expect(dom[0].attribs.style).toBe('margin: 0; color: blue; ');
   });
 });

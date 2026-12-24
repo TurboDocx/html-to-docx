@@ -35,7 +35,7 @@ describe('CSS stylesheet support - end to end', () => {
   test('embedded <style> tag styles the body and does not leak as text', async () => {
     const html = '<style>p { color: #00aa00; }</style><p>Body text</p>';
 
-    const buffer = await HTMLtoDOCX(html, null, { browserLayout: true, deterministicIds: true });
+    const buffer = await HTMLtoDOCX(html, null, { css: '', deterministicIds: true });
     const parsed = await parseDOCX(buffer);
 
     expect(parsed.xml).toContain('<w:color w:val="00aa00"');
@@ -109,12 +109,15 @@ describe('CSS stylesheet support - end to end', () => {
     expect(parsed.xml).toContain('<w:jc w:val="center"');
   });
 
-  test('embedded <style> tags do nothing without css or browserLayout, as before', async () => {
-    const html = '<style>p { color: #00aa00; }</style><p>Body text</p>';
-    const { xml } = await parseDOCX(await HTMLtoDOCX(html, null, {}));
+  test.each([{}, { browserLayout: true }])(
+    'embedded <style> tags do nothing without css, as before: %j',
+    async (options) => {
+      const html = '<style>p { color: #00aa00; }</style><p>Body text</p>';
+      const { xml } = await parseDOCX(await HTMLtoDOCX(html, null, options));
 
-    expect(xml).not.toContain('<w:color');
-  });
+      expect(xml).not.toContain('<w:color');
+    }
+  );
 
   test('css applies to a page section and its own header', async () => {
     const buffer = await HTMLtoDOCX('<div data-docx-section="0"><p>Body</p></div>', null, {

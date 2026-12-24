@@ -58,10 +58,10 @@ const libraryConfig = {
     'htmlparser2',
     'sharp',
     // CSS stylesheet resolver deps. Externalized (like htmlparser2 et al.) so
-    // they are required from node_modules at runtime — css-tree loads JSON data
-    // files (data/patch.json, mdn-data) that cannot be inlined into the bundle.
+    // they are required from node_modules at runtime.
     'css-select',
-    'css-tree',
+    'css-tree/generator',
+    'css-tree/parser',
     'domutils',
   ],
   plugins: [
@@ -96,7 +96,8 @@ const libraryConfig = {
         xmlbuilder2: 'xmlbuilder2',
         'html-entities': 'htmlEntities',
         'css-select': 'cssSelect',
-        'css-tree': 'csstree',
+        'css-tree/generator': 'csstreeGenerator',
+        'css-tree/parser': 'csstreeParser',
         domutils: 'domutils',
       },
       banner,

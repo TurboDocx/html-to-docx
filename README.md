@@ -431,7 +431,7 @@ Full examples can be found under `example/`, including a complete
     - `keepNext` <?[Boolean]> keep with next paragraph. Defaults to `true`
     - `outlineLevel` <?[Number]> outline level (0-5)
   - `decodeUnicode` <?[Boolean]> flag to enable unicode decoding of header, body and footer. Defaults to `false`.
-  - `css` <?[String]> a CSS stylesheet applied to the content, header, and footer HTML. Selectors (type, class, id, descendant, grouped, etc.) are resolved with standard specificity and folded into each element's style; an element's own inline `style` always wins. Embedded `<style>` tags in the HTML are honored too, with this option or `browserLayout`. See [CSS Stylesheet Support](#css-stylesheet-support). Defaults to `null`.
+  - `css` <?[String]> a CSS stylesheet applied to the content, header, and footer HTML. Selectors (type, class, id, descendant, grouped, etc.) are resolved by specificity and folded into each element's style; an element's own inline `style` wins. Embedded `<style>` tags in the HTML are honored too once this option is given; `css: ''` turns on just those. See [CSS Stylesheet Support](#css-stylesheet-support). Defaults to `null`.
   - `lang` <?[String]> language localization code for spell checker to work properly. Defaults to `en-US`.
   - `direction` <?[String]> text direction for RTL (right-to-left) languages. Set to `'rtl'` for Arabic, Hebrew, etc. Defaults to `'ltr'`.
   - `preProcessing` <?[Object]>
@@ -490,14 +490,17 @@ How it resolves:
 
 - **Selectors:** type (`p`), class (`.lead`), id (`#intro`), descendant
   (`div span`), and grouped (`h1, h2`) selectors are supported.
-- **Specificity & cascade:** rules are applied by standard CSS specificity
-  (id > class/attribute > type), with source order breaking ties.
+- **Specificity & cascade:** rules are applied by specificity
+  (id > class/attribute > type), with source order breaking ties. What is inside
+  `:not()` or `:is()` does not count.
 - **Inline wins:** an element's own inline `style` attribute always overrides a
   matching stylesheet rule, so existing inline styles keep working unchanged.
-- **Embedded `<style>` tags:** with the `css` option or `browserLayout: true`,
-  `<style>` blocks inside your HTML are honored and removed from the output.
-  Without either, their text
-  is written into the document as before.
+- **Embedded `<style>` tags:** with the `css` option, `<style>` blocks inside
+  your HTML are honored and removed from the output (those for another medium,
+  such as `media="print"`, are only removed). Pass `css: ''` to use just those.
+  Without the option their text is written into the document as before.
+- **Inheritance:** a rule on a container reaches the paragraphs inside it only
+  with `browserLayout: true`, as for inline styles.
 - **Applies everywhere:** the stylesheet is applied to the content, header, and
   footer HTML.
 - **Supported properties:** any CSS property this library already understands
@@ -505,7 +508,7 @@ How it resolves:
   width/height, borders, background, text-decoration, and so on). Properties the
   library does not consume are ignored.
 
-Not supported in this version: `!important`, at-rules such as `@media` and
+Not supported in this version: `!important` (read as a normal declaration), at-rules such as `@media` and
 `@font-face`, and external `<link rel="stylesheet">` files (pass the CSS text
 via the `css` option instead).
 

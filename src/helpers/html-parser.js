@@ -390,8 +390,9 @@ function convertHTML(options, html) {
   const converter = createConverter(VNode, VText, opts);
   const tags = parseHTML(htmlString);
 
-  // Embedded <style> tags alone need browserLayout, so that existing documents do not change.
-  if (opts.css || opts.browserLayout) {
+  // Embedded <style> tags need the option too (an empty string will do), so that existing documents
+  // do not change.
+  if (typeof opts.css === 'string') {
     applyStylesheet({ dom: tags, css: opts.css });
   }
 
