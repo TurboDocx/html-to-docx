@@ -20,7 +20,7 @@ npm run test:unit                         # every suite
 npm run test:unit:coverage                # the same, with coverage and its thresholds
 npx jest tests/content.test.js            # one suite
 npx jest tests/production-guard.test.js   # only the comparison with production
-RENDER_TESTS=1 npx jest libreoffice       # needs LibreOffice and Ghostscript, skipped otherwise
+RENDER_TESTS=1 npx jest libreoffice       # needs LibreOffice and Ghostscript; CI has a job for it
 npm run test:all                          # what CI runs: all of it, then the examples
 ```
 
