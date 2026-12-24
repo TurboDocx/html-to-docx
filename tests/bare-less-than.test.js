@@ -32,10 +32,32 @@ describe('an unescaped "<" in text', () => {
     await expect(bodyText(await HTMLtoDOCX(html))).resolves.toBe(expected);
   });
 
-  test('keeps the text around it when the minifier still cannot parse the HTML', async () => {
-    const text = await bodyText(await HTMLtoDOCX('<p>before</p><p>x <a"b</p><p>after</p>'));
+  test.each([
+    ['before a letter', '<p>a<b</p><p>after</p>', 'a<bafter'],
+    ['before a letter and a quote', '<p>before</p><p>x <a"b</p><p>after</p>', 'beforex <a"bafter'],
+  ])('is kept %s, with the text after it', async (_name, html, expected) => {
+    await expect(bodyText(await HTMLtoDOCX(html))).resolves.toBe(expected);
+  });
+
+  test('keeps the document when the minifier cannot parse the HTML at all', async () => {
+    const text = await bodyText(
+      await HTMLtoDOCX('<p>before</p><p title="a"b">x < 1</p><p>after</p>')
+    );
 
     expect(text).toContain('before');
+    expect(text).toContain('after');
+  });
+
+  test('keeps an equation in the same document', async () => {
+    const convert = jest.fn(() => null);
+    const math = '<math><mi>x</mi><mspace/><mn>1</mn></math>';
+    const text = await bodyText(
+      await HTMLtoDOCX(`<p>a < b ${math} c</p>`, null, { math: { converter: convert } })
+    );
+
+    expect(text).toContain('a < b');
+    expect(convert).toHaveBeenCalledTimes(1);
+    expect(text).not.toContain('data-math');
   });
 
   test('leaves the formatting around it alone', async () => {

@@ -11,6 +11,7 @@ import { isVNode, isVText } from '../vdom/index';
 import { parseDataUrl, downloadAndCacheImage, buildImage, measureImage } from '../utils/image';
 
 import namespaces from '../namespaces';
+import { buildMath, isEquation } from '../utils/math';
 import {
   rgbToHex,
   hslToHex,
@@ -59,6 +60,7 @@ import {
   defaultTableBorderAttributeOptions,
 } from '../constants';
 import { vNodeHasChildren } from '../utils/vnode';
+import { applyInheritedStyles, pickInheritedStyles } from '../utils/style';
 import { isValidUrl } from '../utils/url';
 import { isZeroOrTruthy } from '../utils/truthy-check';
 
@@ -176,12 +178,17 @@ const transformText = (text, transformation, { browserLayout = false } = {}) => 
   }
 };
 
-const buildRunFontFragment = (fontName = defaultFont) =>
-  fragment({ namespaceAlias: { w: namespaces.w } })
+const buildRunFontFragment = (fontName = defaultFont, { eastAsia = false } = {}) => {
+  const runFontFragment = fragment({ namespaceAlias: { w: namespaces.w } })
     .ele('@w', 'rFonts')
     .att('@w', 'ascii', fontName)
-    .att('@w', 'hAnsi', fontName)
-    .up();
+    .att('@w', 'hAnsi', fontName);
+  if (eastAsia) {
+    // Word picks the font for CJK characters from w:eastAsia, not w:ascii/w:hAnsi.
+    runFontFragment.att('@w', 'eastAsia', fontName);
+  }
+  return runFontFragment.up();
+};
 
 const buildRunStyleFragment = (type = 'Hyperlink') =>
   fragment({ namespaceAlias: { w: namespaces.w } })
@@ -330,6 +337,22 @@ const appendUnderline = ({ parent, value }) => {
   }
   return underline.up();
 };
+
+// Word shows a line feed inside <w:t> as a space, so with browserLayout each
+// <pre> line gets its own <w:t> with a <w:br/> between them.
+const buildTextElements = (text, preformatted, options = {}) =>
+  preformatted && options.browserLayout
+    ? text
+        .split(/\r?\n/)
+        .flatMap((line, index) =>
+          index === 0
+            ? [buildTextElement(line, options)]
+            : [buildLineBreak(), buildTextElement(line, options)]
+        )
+    : [buildTextElement(text, options)];
+
+const importFragments = (parent, fragments) =>
+  fragments.forEach((textFragment) => parent.import(textFragment));
 
 const buildTextDecoration = (value) => {
   if (value.line === 'underline') {
@@ -533,6 +556,38 @@ const resolveFontSize = ({ fontSizeString, docxDocumentInstance, inheritedFontSi
   }
 
   return resolvedFontSize > 0 ? Math.round(resolvedFontSize) : undefined;
+};
+
+// Cascades a container's inheritable text styles onto its children, as CSS does. browserLayout
+// only: 1.23.3 dropped them. Font sizes become absolute on the way down, so that an em or a
+// percentage scales the size of the element it is in, once.
+const cascadeStyles = ({ parentVNode, childVNodes, docxDocumentInstance }) => {
+  const inherited = pickInheritedStyles(parentVNode.properties && parentVNode.properties.style);
+  if (!inherited || !layoutOf(docxDocumentInstance).browserLayout) return;
+
+  const inheritedFontSize = resolveFontSize({
+    fontSizeString: inherited['font-size'],
+    docxDocumentInstance,
+  });
+  if (inheritedFontSize) {
+    inherited['font-size'] = `${inheritedFontSize / 2}pt`;
+  }
+
+  childVNodes
+    .filter((childVNode) => isVNode(childVNode))
+    .forEach((vNode) => {
+      const ownStyle = vNode.properties && vNode.properties.style;
+      if (inheritedFontSize && ownStyle && ownStyle['font-size']) {
+        const [, percentage] = String(ownStyle['font-size']).match(/^\s*([\d.]+)%\s*$/) || [];
+        const ownFontSize = resolveFontSize({
+          fontSizeString: percentage ? `${percentage / 100}em` : ownStyle['font-size'],
+          docxDocumentInstance,
+          inheritedFontSize,
+        });
+        ownStyle['font-size'] = `${(ownFontSize || inheritedFontSize) / 2}pt`;
+      }
+      applyInheritedStyles({ vNode, inherited });
+    });
 };
 
 // eslint-disable-next-line eslint-js/consistent-return
@@ -893,6 +948,7 @@ const modifiedStyleAttributesBuilder = (docxDocumentInstance, vNode, attributes,
         }
       } else if (vNodeStyleKey === 'font-family') {
         modifiedAttributes.font = docxDocumentInstance.createFont(vNodeStyleValue);
+        modifiedAttributes.eastAsiaFont = browserLayout;
       } else if (vNodeStyleKey === 'font-size' && !browserLayout) {
         modifiedAttributes.fontSize = fixupFontSize(vNodeStyleValue, docxDocumentInstance);
       } else if (vNodeStyleKey === 'font-size') {
@@ -1139,7 +1195,9 @@ const modifiedStyleAttributesBuilder = (docxDocumentInstance, vNode, attributes,
     } else if (isVNode(vNode) && vNode.tagName === 'code') {
       modifiedAttributes.highlightColor = 'lightGray';
     } else if (isVNode(vNode) && vNode.tagName === 'pre') {
+      modifiedAttributes.eastAsiaFont = browserLayout;
       modifiedAttributes.font = 'Courier';
+      modifiedAttributes.preformatted = true;
     }
   }
 
@@ -1174,7 +1232,7 @@ const buildFormatting = (htmlTag, options) => {
     case 'highlightColor':
       return buildHighlight(options && options.color ? options.color : 'lightGray');
     case 'font':
-      return buildRunFontFragment(options.font);
+      return buildRunFontFragment(options.font, { eastAsia: options.eastAsiaFont });
     case 'pre':
       return buildRunFontFragment('Courier');
     case 'color':
@@ -1349,6 +1407,10 @@ const buildRunProperties = (attributes) => {
 
       if (key === 'fontSize' || key === 'font') {
         options[key] = attributes[key];
+      }
+
+      if (key === 'font') {
+        options.eastAsiaFont = attributes.eastAsiaFont;
       }
 
       if ((key === 'strong' || key === 'i') && attributes[key] === false) {
@@ -1706,12 +1768,13 @@ const buildRun = async (vNode, attributes, docxDocumentInstance) => {
     while (vNodes.length) {
       const tempVNode = vNodes.shift();
       if (isVText(tempVNode)) {
-        const textFragment = buildTextElement(
+        const textFragments = buildTextElements(
           transformText(
             tempVNode.text,
             formattingFragmentAttributes.textTransform || tempAttributes.textTransform,
             layoutOf(docxDocumentInstance)
           ),
+          tempAttributes.preformatted,
           layoutOf(docxDocumentInstance)
         );
         // formattingFragmentAttributes carries inline <strong>/<em>/<u>/<del>
@@ -1726,7 +1789,7 @@ const buildRun = async (vNode, attributes, docxDocumentInstance) => {
           ...formattingFragmentAttributes,
         });
         tempRunFragment.import(tempRunPropertiesFragment);
-        tempRunFragment.import(textFragment);
+        importFragments(tempRunFragment, textFragments);
         runFragmentsArray.push(tempRunFragment);
 
         // re initialize temp run fragments with new fragment. formatting
@@ -1778,6 +1841,10 @@ const buildRun = async (vNode, attributes, docxDocumentInstance) => {
             case 'strike':
               tempAttributes.strike = true;
               break;
+            case 'pre': {
+              tempAttributes.preformatted = true;
+              break;
+            }
           }
           const formattingFragment = buildFormatting(tempVNode);
           formattingFragmentAttributes = modifiedStyleAttributesBuilder(
@@ -1814,12 +1881,13 @@ const buildRun = async (vNode, attributes, docxDocumentInstance) => {
           // do not slice and concat children since this is already accounted for in the buildRunOrRuns function
           // eslint-disable-next-line no-continue
           continue;
-        } else if (tempVNode.tagName === 'img') {
+        } else if (tempVNode.tagName === 'img' || isEquation(tempVNode, docxDocumentInstance)) {
           // Handles the cases like
           // <strong>Inside strong <img src=""/></strong>
           // <strong><img src=""/></strong>
           // <pre>Inside Pre<img src=""/></pre>
           // <pre><img src=""/></pre>
+          // <strong>Let <math>…</math></strong> (the MathML children must not be walked as text)
 
           // Wrap the image node in a lookalike span node to render the image
           const coveringNode = {
@@ -1882,11 +1950,9 @@ const buildRun = async (vNode, attributes, docxDocumentInstance) => {
   // (notably the phrasing-tag branch above).
   runFragment.import(sortRprChildren(runPropertiesFragment));
   if (isVText(vNode)) {
-    const textFragment = buildTextElement(
-      transformText(vNode.text, attributes.textTransform, layoutOf(docxDocumentInstance)),
-      layoutOf(docxDocumentInstance)
-    );
-    runFragment.import(textFragment);
+    const layout = layoutOf(docxDocumentInstance);
+    const text = transformText(vNode.text, attributes.textTransform, layout);
+    importFragments(runFragment, buildTextElements(text, attributes.preformatted, layout));
   } else if (attributes && attributes.type === 'picture') {
     const imageSource = vNode.properties.src;
 
@@ -1911,9 +1977,14 @@ const buildRun = async (vNode, attributes, docxDocumentInstance) => {
     {
       let response = null;
 
-      const base64Uri = decodeURIComponent(vNode.properties.src);
-      if (base64Uri) {
-        response = await docxDocumentInstance.createMediaFile(base64Uri);
+      try {
+        response = await docxDocumentInstance.createMediaFile(
+          decodeURIComponent(vNode.properties.src)
+        );
+      } catch (error) {
+        // eslint-disable-next-line no-console
+        console.warn(`[BUILDRUN] Skipping an image that cannot be read: ${error.message}`);
+        return runFragment;
       }
 
       if (response) {
@@ -2002,6 +2073,11 @@ const buildRun = async (vNode, attributes, docxDocumentInstance) => {
 };
 
 const buildRunOrRuns = async (vNode, attributes, docxDocumentInstance) => {
+  // MathML equation: emitted as <m:oMath> / <m:oMathPara> next to the surrounding runs
+  if (isEquation(vNode, docxDocumentInstance)) {
+    return buildMath(vNode, docxDocumentInstance, buildRunProperties({ ...attributes }));
+  }
+
   // Every route an inline element can take into a run passes through here —
   // straight from a paragraph, from inside a <strong>, from a table cell — so
   // this is the one place the marker elements have to be caught. Catching them
@@ -2792,7 +2868,7 @@ const processImageSource = async (docxDocumentInstance, vNode, imageSource, logC
   let base64String;
 
   // Check if this is already a data URL (from cache or previous processing)
-  if (imageSource.startsWith('data:')) {
+  if (imageSource?.startsWith('data:')) {
     // Already processed, extract base64 part
     const parsed = parseDataUrl(imageSource);
     if (!parsed) {
@@ -2830,16 +2906,16 @@ const processImageSource = async (docxDocumentInstance, vNode, imageSource, logC
     return null;
   }
 
-  const imageBuffer = Buffer.from(decodeURIComponent(base64String), 'base64');
-
-  // Validate buffer before measuring
-  if (!imageBuffer || imageBuffer.length === 0) {
-    console.warn(`[${logContext}] Empty image buffer for: ${imageSource}`);
-    return null;
-  }
-
   let imageProperties;
   try {
+    const imageBuffer = Buffer.from(decodeURIComponent(base64String), 'base64');
+
+    // Validate buffer before measuring
+    if (!imageBuffer || imageBuffer.length === 0) {
+      console.warn(`[${logContext}] Empty image buffer for: ${imageSource}`);
+      return null;
+    }
+
     imageProperties = measureImage(imageBuffer);
     if (!imageProperties || !imageProperties.width || !imageProperties.height) {
       console.warn(`[${logContext}] Invalid image properties for: ${imageSource}`);
@@ -2929,7 +3005,9 @@ const buildParagraph = async (vNode, attributes, docxDocumentInstance) => {
   );
   paragraphFragment.import(paragraphPropertiesFragment);
   checklistMarkerRuns.forEach((markerRunFragment) => paragraphFragment.import(markerRunFragment));
-  if (isVNode(vNode) && vNodeHasChildren(vNode)) {
+  // <math> children are MathML, not paragraph content: equations take the single-node
+  // path below, which hands the whole element to buildRunOrRuns -> buildMath.
+  if (isVNode(vNode) && vNodeHasChildren(vNode) && !isEquation(vNode, docxDocumentInstance)) {
     if (
       [
         'span',
@@ -3120,19 +3198,21 @@ const buildTableCellBorders = (tableCellBorder) => {
   return tableCellBordersFragment;
 };
 
-const buildTableCellWidth = (tableCellWidth, parentWidth) =>
-  fragment({ namespaceAlias: { w: namespaces.w } })
-    .ele('@w', 'tcW')
-    .att(
-      '@w',
-      'w',
-      // A number is already TWIPs: a fixed-layout cell's own columns.
-      typeof tableCellWidth === 'number'
-        ? String(Math.round(tableCellWidth))
-        : fixupColumnWidth(tableCellWidth, parentWidth)
-    )
-    .att('@w', 'type', 'dxa')
-    .up();
+// Undefined when the width is not a length (auto, 2em).
+const buildTableCellWidth = (tableCellWidth, parentWidth) => {
+  // A number is already TWIPs: a fixed-layout cell's own columns.
+  const width =
+    typeof tableCellWidth === 'number'
+      ? String(Math.round(tableCellWidth))
+      : fixupColumnWidth(tableCellWidth, parentWidth);
+  return Number.isFinite(Number(width))
+    ? fragment({ namespaceAlias: { w: namespaces.w } })
+        .ele('@w', 'tcW')
+        .att('@w', 'w', width)
+        .att('@w', 'type', 'dxa')
+        .up()
+    : undefined;
+};
 
 const buildCellMargin = (side, margin) =>
   fragment({ namespaceAlias: { w: namespaces.w } })
@@ -3230,7 +3310,9 @@ const buildTableCellProperties = (attributes, parentWidth) => {
           break;
         case 'width':
           const widthFragment = buildTableCellWidth(attributes[key], parentWidth);
-          childFragments.push({ name: 'tcW', fragment: widthFragment });
+          if (widthFragment) {
+            childFragments.push({ name: 'tcW', fragment: widthFragment });
+          }
           delete attributes.width;
           break;
       }
@@ -3984,11 +4066,13 @@ const buildNestedTableSentinelParagraph = () =>
 // in TWIPs; top and bottom get half. A cell's own padding overrides it.
 const DEFAULT_TABLE_CELL_MARGIN = 160;
 
+const declaredColumnSpanOf = (cellVNode) =>
+  cellVNode.properties.colSpan ||
+  (cellVNode.properties.style && cellVNode.properties.style['column-span']);
+
 // How many grid columns a cell spans.
 const columnSpanOf = (cellVNode) => {
-  const colSpan =
-    cellVNode.properties.colSpan ||
-    (cellVNode.properties.style && cellVNode.properties.style['column-span']);
+  const colSpan = declaredColumnSpanOf(cellVNode);
   return colSpan ? parseInt(colSpan) : 1;
 };
 
@@ -4585,8 +4669,11 @@ const buildTableRowProperties = (attributes) => {
     Object.keys(attributes).forEach((key) => {
       switch (key) {
         case 'tableRowHeight':
-          const tableRowHeightFragment = buildTableRowHeight(attributes[key]);
-          tableRowPropertiesFragment.import(tableRowHeightFragment);
+          // A height that is not a length (auto, 2em) sets none.
+          if (Number.isFinite(Number(attributes[key]))) {
+            const tableRowHeightFragment = buildTableRowHeight(attributes[key]);
+            tableRowPropertiesFragment.import(tableRowHeightFragment);
+          }
           // eslint-disable-next-line no-param-reassign
           delete attributes.tableRowHeight;
           break;
@@ -4718,6 +4805,7 @@ const buildTableRow = async (
           }
         } else if (tableRowStlyeKey === 'font-family') {
           modifiedAttributes.font = docxDocumentInstance.createFont(tableRowStyleValue);
+          modifiedAttributes.eastAsiaFont = docxDocumentInstance.browserLayout;
         } else if (tableRowStlyeKey === 'font-weight') {
           // FIXME: remove bold check when other font weights are handled.
           if (tableRowStyleValue === 'bold') {
@@ -5042,6 +5130,23 @@ const buildTableProperties = (attributes) => {
   });
 };
 
+// A table's children in the order they render: <tfoot> goes last, wherever it is in the source.
+const tableChildrenInRenderOrder = (tableVNode) => [
+  ...tableVNode.children.filter((childVNode) => childVNode.tagName !== 'tfoot'),
+  ...tableVNode.children.filter((childVNode) => childVNode.tagName === 'tfoot'),
+];
+
+// HTML's own limit for a colspan, which Word also opens.
+const MAX_TABLE_COLUMNS = 1000;
+
+// Word refuses a row that reaches far past the columns its table set up; this many are safe.
+const SAFE_TABLE_COLUMNS = 63;
+
+const childrenNamed = (vNode, tagNames) =>
+  (vNode.children || []).filter(
+    (childVNode) => isVNode(childVNode) && tagNames.includes(childVNode.tagName)
+  );
+
 // The grid a table is laid over: its <col>s, or else its first row's cells and
 // their spans — as its <w:tblGrid> is built below.
 const tableGridColumnCountOf = (tableVNode) => {
@@ -5052,13 +5157,72 @@ const tableGridColumnCountOf = (tableVNode) => {
   if (colgroup && vNodeHasChildren(colgroup)) {
     return colgroup.children.filter((childVNode) => childVNode.tagName === 'col').length;
   }
-  const rows = tableVNode.children.flatMap((childVNode) =>
-    ['thead', 'tbody'].includes(childVNode.tagName) && vNodeHasChildren(childVNode)
+  const rows = tableChildrenInRenderOrder(tableVNode).flatMap((childVNode) =>
+    ['thead', 'tbody', 'tfoot'].includes(childVNode.tagName) && vNodeHasChildren(childVNode)
       ? childVNode.children
       : [childVNode]
   );
   const firstRow = rows.find((childVNode) => childVNode.tagName === 'tr');
   return firstRow ? gridColumnCountOfRow(firstRow) : 0;
+};
+
+const limitColumnSpan = (cellVNode, limit) => {
+  const declared = declaredColumnSpanOf(cellVNode);
+  if (!declared) {
+    return 1;
+  }
+  // eslint-disable-next-line unicorn/prefer-number-coercion -- "2px" is 2, as in HTML
+  const span = Math.min(Math.max(Number.parseInt(declared, 10) || 1, 1), limit);
+  if (String(span) !== String(declared)) {
+    cellVNode.properties.colSpan = String(span);
+  }
+  return span;
+};
+
+// Rewrites the column spans that are not a count of columns, or that reach past the columns the
+// table has, and drops the row spans that would fill more cells than the table can sensibly hold.
+// Written back to the cells, so everything that reads a span agrees on it.
+const limitSpans = (tableVNode) => {
+  if (!vNodeHasChildren(tableVNode)) {
+    return;
+  }
+  // An empty row is not written, so row spans do not count it either.
+  const rows = [tableVNode, ...childrenNamed(tableVNode, ['thead', 'tbody', 'tfoot'])]
+    .flatMap((parentVNode) => childrenNamed(parentVNode, ['tr']))
+    .filter((rowVNode) => !isEmptyTableRow(rowVNode))
+    .map((rowVNode) => childrenNamed(rowVNode, ['td', 'th']));
+
+  rows.flat().forEach((cellVNode) => limitColumnSpan(cellVNode, MAX_TABLE_COLUMNS));
+
+  const gridColumns = Math.min(tableGridColumnCountOf(tableVNode), MAX_TABLE_COLUMNS);
+  let columnLimit = Math.max(SAFE_TABLE_COLUMNS, gridColumns);
+  rows.forEach((cells) => {
+    columnLimit = Math.max(columnLimit, cells.length);
+  });
+
+  // Counted over the whole table, so a wide heading may merge its cells over a few rows.
+  let cellsToFill = SAFE_TABLE_COLUMNS * rows.length;
+
+  rows.forEach((cells) => {
+    let spare = columnLimit - cells.length;
+    cells.forEach((cellVNode) => {
+      spare -= limitColumnSpan(cellVNode, spare + 1) - 1;
+
+      const rowsBelow = cellVNode.properties.rowSpan - 1;
+      if (rowsBelow) {
+        // Below 1 or a fraction never counts down to 0, so it runs to the last row.
+        const filled =
+          Number.isInteger(rowsBelow) && rowsBelow > 0
+            ? Math.min(rowsBelow, rows.length)
+            : rows.length;
+        if (filled > cellsToFill) {
+          delete cellVNode.properties.rowSpan;
+        } else {
+          cellsToFill -= filled;
+        }
+      }
+    });
+  });
 };
 
 // A <col>'s own width in TWIPs, or undefined when it sets none.
@@ -5081,7 +5245,8 @@ const wholeWidths = ({ widths, total }) => {
   const rounded = widths.map((width) => Math.max(0, Math.round(width)));
   const drift = Math.round(total) - rounded.reduce((sum, width) => sum + width, 0);
   if (rounded.length > 0 && Math.abs(drift) <= rounded.length) {
-    rounded[rounded.length - 1] += drift;
+    // Rounding up hundreds of narrow columns can add up to more than the last one has.
+    rounded[rounded.length - 1] = Math.max(0, rounded.at(-1) + drift);
   }
   return rounded;
 };
@@ -5116,6 +5281,7 @@ const tableGridColumnWidthsOf = ({ tableVNode, tableWidth, isFixedLayout }) => {
 };
 
 const buildTable = async (vNode, attributes, docxDocumentInstance) => {
+  limitSpans(vNode);
   const tableFragment = fragment({ namespaceAlias: { w: namespaces.w } }).ele('@w', 'tbl');
   const modifiedAttributes = { ...attributes };
   const exactPixelBorders = docxDocumentInstance.browserLayout;
@@ -5436,6 +5602,16 @@ const buildTable = async (vNode, attributes, docxDocumentInstance) => {
   const tablePropertiesFragment = buildTableProperties(modifiedAttributes);
   tableFragment.import(tablePropertiesFragment);
 
+  // Table to row group to row; buildTableRow passes a row's styles on to its cells.
+  if (vNodeHasChildren(vNode)) {
+    [
+      vNode,
+      ...vNode.children.filter(({ tagName }) => ['thead', 'tbody', 'tfoot'].includes(tagName)),
+    ].forEach((parentVNode) => {
+      cascadeStyles({ parentVNode, childVNodes: parentVNode.children, docxDocumentInstance });
+    });
+  }
+
   // We need to avoid building table grid multiple times
   // So we use a bool variable to check if in for loop
   // have we already built the grid, and add conditions accordingly
@@ -5443,8 +5619,9 @@ const buildTable = async (vNode, attributes, docxDocumentInstance) => {
   let isTableGridBuilt = false;
   const rowSpanMap = new Map();
   if (vNodeHasChildren(vNode)) {
-    for (let index = 0; index < vNode.children.length; index++) {
-      const childVNode = vNode.children[index];
+    const tableChildren = tableChildrenInRenderOrder(vNode);
+    for (let index = 0; index < tableChildren.length; index++) {
+      const childVNode = tableChildren[index];
       if (childVNode.tagName === 'colgroup' && !isTableGridBuilt) {
         const tableGridFragment = buildTableGrid(childVNode, modifiedAttributes);
         tableFragment.import(tableGridFragment);
@@ -5475,7 +5652,12 @@ const buildTable = async (vNode, attributes, docxDocumentInstance) => {
             }
           }
         }
-      } else if (childVNode.tagName === 'tbody') {
+      } else if (childVNode.tagName === 'tbody' || childVNode.tagName === 'tfoot') {
+        const isFooter = childVNode.tagName === 'tfoot';
+        // A rowspan never crosses into the footer, and a footer below other rows is not the
+        // table's first row, so it must not take the table's top border.
+        const sectionRowSpanMap = isFooter ? new Map() : rowSpanMap;
+        const rowsAbove = isFooter && isTableGridBuilt ? 1 : 0;
         for (let iteratorIndex = 0; iteratorIndex < childVNode.children.length; iteratorIndex++) {
           const grandChildVNode = childVNode.children[iteratorIndex];
           if (grandChildVNode.tagName === 'tr') {
@@ -5490,9 +5672,12 @@ const buildTable = async (vNode, attributes, docxDocumentInstance) => {
             const tableRowFragment = await buildTableRow(
               grandChildVNode,
               modifiedAttributes,
-              rowSpanMap,
+              sectionRowSpanMap,
               docxDocumentInstance,
-              setBorderIndexEquivalent(iteratorIndex, childVNode.children.length)
+              setBorderIndexEquivalent(
+                iteratorIndex + rowsAbove,
+                childVNode.children.length + rowsAbove
+              )
             );
             if (tableRowFragment) {
               tableFragment.import(tableRowFragment);
@@ -5982,6 +6167,7 @@ const buildDrawing = (inlineOrAnchored = false, graphicType, attributes) => {
 
 export {
   buildParagraph,
+  cascadeStyles,
   buildTable,
   buildNumberingInstances,
   buildLineBreak,

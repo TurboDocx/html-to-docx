@@ -268,6 +268,11 @@ const DISALLOWED_ELEMENTS = new Set([
 const DANGEROUS_ATTRIBUTES = /^on[a-z]/i;
 
 /**
+ * What an attribute may be called: names are written to the SVG as they are
+ */
+const ATTRIBUTE_NAME = /^[\w:.-]+$/;
+
+/**
  * Regex to detect dangerous protocols in href/src attributes
  */
 const DANGEROUS_PROTOCOLS = /^\s*(javascript|data|vbscript|file|about):/i;
@@ -282,7 +287,9 @@ const hasDangerousProtocol = (value) => {
     return false;
   }
 
-  const trimmedValue = value.trim();
+  // Browsers skip control characters and line breaks when they read a protocol.
+  // eslint-disable-next-line no-control-regex
+  const trimmedValue = value.replaceAll(/[\u0000-\u0020]/g, '');
 
   // Allow http, https, and fragment identifiers (#id)
   if (
@@ -375,9 +382,10 @@ export const sanitizeSVGVNode = (vNode, options = {}) => {
 
       // Allow whitelisted attributes and data-* attributes (safe for data storage)
       if (
-        ALLOWED_ATTRIBUTES.has(lowerKey) ||
-        lowerKey.startsWith('data-') ||
-        lowerKey.startsWith('aria-')
+        ATTRIBUTE_NAME.test(key) &&
+        (ALLOWED_ATTRIBUTES.has(lowerKey) ||
+          lowerKey.startsWith('data-') ||
+          lowerKey.startsWith('aria-'))
       ) {
         sanitizedAttributes[key] = value;
       } else {
