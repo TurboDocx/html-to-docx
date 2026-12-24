@@ -11,7 +11,7 @@ import {
   generateNumberingXMLTemplate,
   generateThemeXML,
   documentRelsXML as documentRelsXMLString,
-  settingsXML as settingsXMLString,
+  generateSettingsTemplate,
   webSettingsXML as webSettingsXMLString,
   contentTypesXML as contentTypesXMLString,
   fontTableXML as fontTableXMLString,
@@ -61,18 +61,34 @@ function generateContentTypesFragments(contentTypesXML, type, objects) {
   }
 }
 
+// The page types a band is named for. Once a section says that its first page differs, or the
+// document that its even pages do, Word leaves those pages blank unless they have a band of their
+// own, so one that is meant for every page is named for them as well.
+const pageTypes = ({ type, isFirstPageOther, isEvenPageOther }) =>
+  type === 'default'
+    ? [type, ...(isFirstPageOther ? ['first'] : []), ...(isEvenPageOther ? ['even'] : [])]
+    : [type];
+
 function generateSectionReferenceXML({
   documentXML,
   documentSectionType,
   objects,
   isEnabled,
   omitType,
+  isFirstPageOther,
+  isEvenPageOther,
 }) {
   if (isEnabled && objects && Array.isArray(objects) && objects.length) {
     const xmlFragment = fragment();
     // A section's own part is named by that section's break, not here.
     objects
       .filter(({ type }) => type !== 'sectionOnly' && type !== omitType)
+      .flatMap(({ relationshipId, type }) =>
+        pageTypes({ type, isFirstPageOther, isEvenPageOther }).map((pageType) => ({
+          relationshipId,
+          type: pageType,
+        }))
+      )
       .forEach(({ relationshipId, type }) => {
         const objectFragment = fragment({ namespaceAlias: { w: namespaces.w, r: namespaces.r } })
           .ele('@w', `${documentSectionType}Reference`)
@@ -177,12 +193,28 @@ function resolveSection({
   };
 }
 
+// Whether the document's first page has bands of its own.
+const hasFirstPage = (document) =>
+  Boolean(document.firstPageHeaderRelationshipId || document.firstPageFooterRelationshipId);
+
+// Whether page 1 shows the document's own header or footer because its type is 'first'. One that
+// firstPage supplies takes its place, and so does one of the section that holds page 1.
+const hasFirstTypeBand = ({ document, section = {} }) =>
+  !hasFirstPage(document) &&
+  !document.skipsFirstHeaderFooter() &&
+  Boolean(
+    (document.header && document.headerType === 'first' && !section.headerRelationshipId) ||
+      (document.footer && document.footerType === 'first' && !section.footerRelationshipId)
+  );
+
 /**
  * The header and footer a section's break names: its own, when it brought one,
  * or else the document's. Written into each break once every part exists —
  * the body is converted before the headers are.
  */
 function sectionReferencesXML({ section, document, isFirstSection }) {
+  const isFirstPageOther = isFirstSection && hasFirstTypeBand({ document, section });
+  const isEvenPageOther = document.hasEvenTypeBand();
   const reference = ({ type, ownId, objects, isEnabled, firstPageId }) => {
     // The first-page band, when firstPage supplies one, is only ever named by
     // the first section's break, so no break takes it as the document's own.
@@ -193,7 +225,11 @@ function sectionReferencesXML({ section, document, isFirstSection }) {
     // The document's own part keeps the type the document gave it (headerType /
     // footerType); a section's own part is its default.
     const partType = !ownId && documentOwn && documentOwn.type ? documentOwn.type : 'default';
-    return id ? `<w:${type}Reference r:id="rId${id}" w:type="${partType}"/>` : '';
+    return id
+      ? pageTypes({ type: partType, isFirstPageOther, isEvenPageOther })
+          .map((pageType) => `<w:${type}Reference r:id="rId${id}" w:type="${pageType}"/>`)
+          .join('')
+      : '';
   };
   return (
     reference({
@@ -223,10 +259,6 @@ function firstPageReferencesXML(document) {
     reference({ type: 'footer', id: document.firstPageFooterRelationshipId })
   );
 }
-
-/** Whether the document's first page has bands of its own. */
-const hasFirstPage = (document) =>
-  Boolean(document.firstPageHeaderRelationshipId || document.firstPageFooterRelationshipId);
 
 // A list indent in twips: the value given, zero included, when it is a number of 0 or more.
 const indentOrDefault = ({ value, fallback }) => {
@@ -400,6 +432,8 @@ class DocxDocument {
     // first page, as without sections.
     const bodyCarriesFirstPage =
       this.sections.length === 0 || this.firstSectionBreakIndex() === null;
+    const isFirstPageOther = bodyCarriesFirstPage && hasFirstTypeBand({ document: this });
+    const isEvenPageOther = this.hasEvenTypeBand();
 
     // A band that firstPage supplies for page 1 is that side's only 'first'
     // reference (at most one per type), so the document's own is left out.
@@ -409,6 +443,8 @@ class DocxDocument {
       objects: this.headerObjects,
       isEnabled: this.header,
       omitType: this.firstPageHeaderRelationshipId ? 'first' : undefined,
+      isFirstPageOther,
+      isEvenPageOther,
     });
     generateSectionReferenceXML({
       documentXML,
@@ -416,6 +452,8 @@ class DocxDocument {
       objects: this.footerObjects,
       isEnabled: this.footer,
       omitType: this.firstPageFooterRelationshipId ? 'first' : undefined,
+      isFirstPageOther,
+      isEvenPageOther,
     });
 
     // Page 1's own bands, in a document of one section: its first page is the
@@ -457,7 +495,7 @@ class DocxDocument {
         );
     }
     // After lnNumType, as CT_SectPr has it.
-    if (bodyCarriesFirstPage && hasFirstPage(this)) {
+    if (isFirstPageOther || (bodyCarriesFirstPage && hasFirstPage(this))) {
       documentXML
         .root()
         .first()
@@ -480,6 +518,10 @@ class DocxDocument {
     // never written twice.
     let referencesSeen = false;
     let titleSeen = false;
+    const isFirstPageDifferent = (section) =>
+      hasFirstPage(this) ||
+      this.skipsFirstHeaderFooter() ||
+      hasFirstTypeBand({ document: this, section });
     return documentXML
       .toString({ prettyPrint: true })
       .replace(/<w:tdxSectionReferences w:val="(\d+)"\/>/g, (_match, index) => {
@@ -489,10 +531,10 @@ class DocxDocument {
         referencesSeen = true;
         return sectionReferencesXML({ section, document: this, isFirstSection });
       })
-      .replace(/<w:tdxSectionTitlePage w:val="(\d+)"\/>/g, () => {
+      .replace(/<w:tdxSectionTitlePage w:val="(\d+)"\/>/g, (_match, index) => {
         if (titleSeen) return '';
         titleSeen = true;
-        return hasFirstPage(this) || this.skipsFirstHeaderFooter() ? '<w:titlePg/>' : '';
+        return isFirstPageDifferent(this.sections[Number(index)]) ? '<w:titlePg/>' : '';
       })
       .replace(/<w:tdxFirstPage\/>/g, () => firstPageReferencesXML(this))
       .replaceAll('<w:tdxFirstPageTitle/>', '<w:titlePg/>');
@@ -515,6 +557,13 @@ class DocxDocument {
     return Boolean((this.header || this.footer) && this.skipFirstHeaderFooter);
   }
 
+  // Whether the even pages have a header or footer that the others do not.
+  hasEvenTypeBand() {
+    return Boolean(
+      (this.header && this.headerType === 'even') || (this.footer && this.footerType === 'even')
+    );
+  }
+
   generateCoreXML() {
     // Already serialized XML, so it needs no generateXMLString.
     return generateCoreXML(
@@ -530,9 +579,10 @@ class DocxDocument {
     );
   }
 
-  // eslint-disable-next-line class-methods-use-this
   generateSettingsXML() {
-    return generateXMLString(settingsXMLString);
+    return generateXMLString(
+      generateSettingsTemplate({ evenAndOddHeaders: this.hasEvenTypeBand() })
+    );
   }
 
   // eslint-disable-next-line class-methods-use-this

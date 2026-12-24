@@ -110,6 +110,11 @@ const inTwoSections = ({ text, after = '' }) => ({
   },
 });
 
+const pagesOfABand = {
+  reason: "A header or footer of type 'first' or 'even' shows on those pages (#93)",
+  cases: ['options: headerAndFooterTypes'],
+};
+
 const intendedDifferences = [
   { ...eastAsianFonts, part: 'word/document.xml' },
   { ...eastAsianFonts, part: 'word/header1.xml' },
@@ -245,6 +250,18 @@ const intendedDifferences = [
       }[text];
       return `        <w:ind ${indent}>\n`;
     },
+  },
+  {
+    ...pagesOfABand,
+    part: 'word/document.xml',
+    from: /^ {6}<w:footerReference [^>]*>$(?!\n {6}<w:titlePg>)/gm,
+    to: '$&\n      <w:titlePg>',
+  },
+  {
+    ...pagesOfABand,
+    part: 'word/settings.xml',
+    from: /^ {2}<w:defaultTabStop [^>]*>$(?!\n {2}<w:evenAndOddHeaders>)/gm,
+    to: '$&\n  <w:evenAndOddHeaders>',
   },
 ];
 
