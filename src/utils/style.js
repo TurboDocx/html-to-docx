@@ -12,6 +12,7 @@ const INHERITED_STYLE_KEYS = [
   'font-weight',
   'line-height',
   'text-align',
+  'text-indent',
   'text-shadow',
   'text-transform',
 ];

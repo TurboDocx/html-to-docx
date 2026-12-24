@@ -558,38 +558,6 @@ const resolveFontSize = ({ fontSizeString, docxDocumentInstance, inheritedFontSi
   return resolvedFontSize > 0 ? Math.round(resolvedFontSize) : undefined;
 };
 
-// Cascades a container's inheritable text styles onto its children, as CSS does. browserLayout
-// only: 1.23.3 dropped them. Font sizes become absolute on the way down, so that an em or a
-// percentage scales the size of the element it is in, once.
-const cascadeStyles = ({ parentVNode, childVNodes, docxDocumentInstance }) => {
-  const inherited = pickInheritedStyles(parentVNode.properties && parentVNode.properties.style);
-  if (!inherited || !layoutOf(docxDocumentInstance).browserLayout) return;
-
-  const inheritedFontSize = resolveFontSize({
-    fontSizeString: inherited['font-size'],
-    docxDocumentInstance,
-  });
-  if (inheritedFontSize) {
-    inherited['font-size'] = `${inheritedFontSize / 2}pt`;
-  }
-
-  childVNodes
-    .filter((childVNode) => isVNode(childVNode))
-    .forEach((vNode) => {
-      const ownStyle = vNode.properties && vNode.properties.style;
-      if (inheritedFontSize && ownStyle && ownStyle['font-size']) {
-        const [, percentage] = String(ownStyle['font-size']).match(/^\s*([\d.]+)%\s*$/) || [];
-        const ownFontSize = resolveFontSize({
-          fontSizeString: percentage ? `${percentage / 100}em` : ownStyle['font-size'],
-          docxDocumentInstance,
-          inheritedFontSize,
-        });
-        ownStyle['font-size'] = `${(ownFontSize || inheritedFontSize) / 2}pt`;
-      }
-      applyInheritedStyles({ vNode, inherited });
-    });
-};
-
 // eslint-disable-next-line eslint-js/consistent-return
 const fixupRowHeight = (rowHeightString, parentHeight = 0) => {
   if (pointRegex.test(rowHeightString)) {
@@ -701,6 +669,98 @@ const fixupParagraphSpacing = (marginString) => {
   }
   const spacing = fixupMargin(value);
   return typeof spacing === 'number' && Number.isFinite(spacing) ? spacing : undefined;
+};
+
+// Elements whose CSS text-indent maps to the first line of <w:ind>. A list item is not one of
+// them: its first line is where Word puts the bullet or number.
+const textIndentTags = new Set(['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6']);
+
+// The font size, in half-points, that an em is a multiple of when nothing sets one: the heading
+// style's on a heading, the document's anywhere else.
+const defaultFontSizeOf = ({ tagName, docxDocumentInstance }) => {
+  const [, level] = /^h([1-6])$/.exec(tagName) || [];
+  const style = `heading${level}`;
+  return (
+    (level &&
+      (docxDocumentInstance.heading?.[style]?.fontSize ||
+        defaultDocumentOptions.heading[style].fontSize)) ||
+    docxDocumentInstance.fontSize ||
+    defaultDocumentOptions.fontSize
+  );
+};
+
+// Converts a CSS text-indent to TWIPs, negative for a hanging indent. `fontSize` is the element's
+// own, in half-points. Returns undefined for values Word has no first-line indent for (a
+// percentage, a keyword), so the paragraph keeps its style's.
+const textIndentToTWIP = ({ textIndent, fontSize, docxDocumentInstance }) => {
+  const [, sign, length] = /^([+-]?)(.+)$/.exec(String(textIndent).trim()) || [];
+  if (!length) return undefined;
+  const [, count, unit] = /^(\d*\.?\d+)(r?em)$/i.exec(length) || [];
+  const emSize =
+    unit && unit.toLowerCase() === 'rem'
+      ? docxDocumentInstance.fontSize || defaultDocumentOptions.fontSize
+      : fontSize;
+  const indent = unit ? HIPToTWIP(Number(count) * emSize) : absoluteLengthToTWIP(length);
+  return sign === '-' && indent ? -indent : indent;
+};
+
+// A paragraph's own text-indent in TWIPs. `attributes` are the ones its other styles gave: an em is
+// a multiple of the font size, which may be declared after the indent.
+const textIndentOf = ({ vNode, attributes, docxDocumentInstance }) => {
+  if (!isVNode(vNode) || !textIndentTags.has(vNode.tagName)) return undefined;
+  const textIndent = vNode.properties?.style?.['text-indent'];
+  if (!textIndent || attributes.numbering || attributes.checklist) return undefined;
+  return textIndentToTWIP({
+    textIndent,
+    fontSize:
+      attributes.fontSize || defaultFontSizeOf({ tagName: vNode.tagName, docxDocumentInstance }),
+    docxDocumentInstance,
+  });
+};
+
+// Cascades a container's inheritable text styles onto its children, as CSS does. browserLayout
+// only: 1.23.3 dropped them. Font sizes become absolute on the way down, so that an em or a
+// percentage scales the size of the element it is in, once.
+const cascadeStyles = ({ parentVNode, childVNodes, docxDocumentInstance }) => {
+  const inherited = pickInheritedStyles(parentVNode.properties && parentVNode.properties.style);
+  if (!inherited || !layoutOf(docxDocumentInstance).browserLayout) return;
+
+  const inheritedFontSize = resolveFontSize({
+    fontSizeString: inherited['font-size'],
+    docxDocumentInstance,
+  });
+  if (inheritedFontSize) {
+    inherited['font-size'] = `${inheritedFontSize / 2}pt`;
+  }
+  // An em is the container's, not that of the paragraph that inherits the indent.
+  if (inherited['text-indent']) {
+    const textIndent = textIndentToTWIP({
+      textIndent: inherited['text-indent'],
+      fontSize:
+        inheritedFontSize ||
+        defaultFontSizeOf({ tagName: parentVNode.tagName, docxDocumentInstance }),
+      docxDocumentInstance,
+    });
+    if (textIndent !== undefined) {
+      inherited['text-indent'] = `${textIndent / 20}pt`;
+    }
+  }
+
+  childVNodes
+    .filter((childVNode) => isVNode(childVNode))
+    .forEach((vNode) => {
+      const ownStyle = vNode.properties && vNode.properties.style;
+      if (inheritedFontSize && ownStyle && ownStyle['font-size']) {
+        const [, percentage] = String(ownStyle['font-size']).match(/^\s*([\d.]+)%\s*$/) || [];
+        const ownFontSize = resolveFontSize({
+          fontSizeString: percentage ? `${percentage / 100}em` : ownStyle['font-size'],
+          docxDocumentInstance,
+          inheritedFontSize,
+        });
+        ownStyle['font-size'] = `${(ownFontSize || inheritedFontSize) / 2}pt`;
+      }
+      applyInheritedStyles({ vNode, inherited });
+    });
 };
 
 // CSS padding is read on table cells only, where it maps to <w:tcMar> — the
@@ -1184,6 +1244,20 @@ const modifiedStyleAttributesBuilder = (docxDocumentInstance, vNode, attributes,
     const htmlAlign = vNode.properties.attributes.align;
     if (htmlAlign && ['left', 'right', 'center', 'justify'].includes(htmlAlign.toLowerCase())) {
       modifiedAttributes.textAlign = htmlAlign.toLowerCase();
+    }
+  }
+
+  if (browserLayout && options && options.isParagraph) {
+    const textIndent = textIndentOf({
+      vNode,
+      attributes: modifiedAttributes,
+      docxDocumentInstance,
+    });
+    if (textIndent) {
+      modifiedAttributes.indentation = {
+        ...modifiedAttributes.indentation,
+        firstLine: textIndent,
+      };
     }
   }
 
@@ -2264,7 +2338,7 @@ const buildSpacing = (lineSpacing, beforeSpacing, afterSpacing, lineRule = 'auto
   return spacingFragment;
 };
 
-const buildIndentation = ({ left, right }) => {
+const buildIndentation = ({ left, right, firstLine }) => {
   const indentationFragment = fragment({
     namespaceAlias: { w: namespaces.w },
   }).ele('@w', 'ind');
@@ -2274,6 +2348,11 @@ const buildIndentation = ({ left, right }) => {
   }
   if (right) {
     indentationFragment.att('@w', 'right', right);
+  }
+  if (firstLine > 0) {
+    indentationFragment.att('@w', 'firstLine', firstLine);
+  } else if (firstLine < 0) {
+    indentationFragment.att('@w', 'hanging', -firstLine);
   }
 
   indentationFragment.up();
