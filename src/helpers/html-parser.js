@@ -307,7 +307,22 @@ function convertTagAttributes(tag) {
 // HTML Parser to VDOM Converter
 // ============================================================================
 
-function createConverter(VNodeClass, VTextClass) {
+// Drops the newlines a browser does not draw: the one right after <pre> and the one that ends it.
+function trimPreNewlines(preVNode) {
+  const [first] = preVNode.children;
+  if (first && typeof first.text === 'string') {
+    first.text = first.text.replace(/^\r?\n/, '');
+  }
+  let last = preVNode;
+  while (last.children && last.children.length > 0) {
+    last = last.children.at(-1);
+  }
+  if (typeof last.text === 'string') {
+    last.text = last.text.replace(/\r?\n$/, '');
+  }
+}
+
+function createConverter(VNodeClass, VTextClass, { browserLayout = false } = {}) {
   const converter = {
     convert(node, getVNodeKey) {
       if (node.type === 'tag' || node.type === 'script' || node.type === 'style') {
@@ -332,7 +347,11 @@ function createConverter(VNodeClass, VTextClass) {
         converter.convert(node, getVNodeKey)
       );
 
-      return new VNodeClass(tag.name, attributes, children, key);
+      const vNode = new VNodeClass(tag.name, attributes, children, key);
+      if (browserLayout && tag.name === 'pre') {
+        trimPreNewlines(vNode);
+      }
+      return vNode;
     },
   };
   return converter;
@@ -360,7 +379,7 @@ function parseHTML(html) {
  */
 function convertHTML(options, html) {
   // Support both (options, html) and (html) signatures
-  let opts = options;
+  let opts = options || {};
   let htmlString = html;
 
   if (typeof options === 'string') {
@@ -368,7 +387,7 @@ function convertHTML(options, html) {
     opts = {};
   }
 
-  const converter = createConverter(VNode, VText);
+  const converter = createConverter(VNode, VText, opts);
   const tags = parseHTML(htmlString);
 
   // Embedded <style> tags alone need browserLayout, so that existing documents do not change.

@@ -155,8 +155,24 @@ declare namespace HTMLtoDOCX {
             minImageSize?: number;
             maxCacheSize?: number;
             maxCacheEntries?: number;
+            /**
+             * Allows image URLs on this machine and private networks (localhost, 10.x, 192.168.x,
+             * cloud metadata services). Off by default. Browsers ignore it.
+             */
+            allowPrivateNetwork?: boolean;
             svgHandling?: "convert" | "native" | "auto";
             suppressSharpWarning?: boolean;
+        };
+        math?: {
+            /**
+             * Converts one MathML equation (a `<math>` element serialized as XML) to OMML.
+             * Must return a string starting with `<m:oMath>` or `<m:oMathPara>`.
+             * MathML support is off without a converter.
+             */
+            converter?: (
+                mathml: string,
+                context: { display: boolean },
+            ) => string | Promise<string>;
         };
     }
 }

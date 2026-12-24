@@ -10,7 +10,9 @@ import * as meta from './package.json';
 const isProduction = process.env.NODE_ENV === 'production';
 const browserOnly = process.env.BUILD_TARGET === 'browser';
 
-const banner = `// ${meta.homepage} v${meta.version} Copyright ${new Date().getFullYear()} ${meta.author}`;
+const banner = `// ${meta.homepage} v${meta.version} Copyright ${new Date().getFullYear()} ${
+  meta.author
+}`;
 
 // Replace the optional native `sharp` dependency with a null stub in browser
 // builds. The IIFE build stubs sharp via output.globals, but that only works for
@@ -66,7 +68,9 @@ const libraryConfig = {
     resolve(),
     json(),
     commonjs(),
-    nodePolyfills(),
+    // axios picks its Node transport only when it sees the real `process`, not the polyfill. The
+    // private-network check (src/utils/private-network.js) needs that transport.
+    nodePolyfills({ exclude: ['node_modules/axios/**'] }),
     terser({
       mangle: false,
     }),

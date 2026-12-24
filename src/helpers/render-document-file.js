@@ -12,17 +12,21 @@ import { defaultDocumentOptions, documentFileName } from '../constants';
 import { buildImage } from '../utils/image';
 import { vNodeHasChildren } from '../utils/vnode';
 import { buildSVGElement } from '../utils/svg';
+import { pickInheritedStyles } from '../utils/style';
+import { isEquation } from '../utils/math';
 
 const LRUCache = lruCache.default || lruCache.LRUCache || lruCache; // Support both ESM and CommonJS imports
 
 const convertHTML = createHTMLToVDOM();
 
-// Helper function to add lineRule attribute for image consistency
+// Helper function to add lineRule attribute for image consistency.
+// Targets <w:spacing> by name: <w:pPr> may start with another element (e.g.
+// <w:jc> for centered images), where lineRule is not a valid attribute.
 const addLineRuleToImageFragment = (imageFragment) => {
-  imageFragment
-    .first()
-    .first()
-    .att('http://schemas.openxmlformats.org/wordprocessingml/2006/main', 'lineRule', 'auto');
+  const spacing = imageFragment.first().find((child) => child.node.localName === 'spacing');
+  if (spacing) {
+    spacing.att(namespaces.w, 'lineRule', 'auto');
+  }
 };
 
 // Function to clear the image cache (useful for testing or memory management)
@@ -264,7 +268,24 @@ const classifyListItemChildren = (liNode) => {
   return ordered;
 };
 
-export const buildList = async (vNode, docxDocumentInstance, xmlFragment) => {
+// buildList copies a list's styles onto its items' text; this carries them on to the lists inside.
+const cascadeToSublists = ({ listNode, docxDocumentInstance }) => {
+  const cascade = (parentVNode, childVNodes) =>
+    xmlBuilder.cascadeStyles({ parentVNode, childVNodes, docxDocumentInstance });
+
+  cascade(listNode, listNode.children);
+  listNode.children
+    .filter((childVNode) => childVNode.tagName === 'li')
+    .forEach((itemNode) => {
+      const sublists = classifyListItemChildren(itemNode).filter(({ kind }) => kind === 'sublist');
+      cascade(
+        itemNode,
+        sublists.map(({ node }) => node)
+      );
+    });
+};
+
+export const buildList = async ({ vNode, docxDocumentInstance, xmlFragment, tableDepth = 0 }) => {
   const listElements = [];
 
   let vNodeObjects = [
@@ -307,6 +328,9 @@ export const buildList = async (vNode, docxDocumentInstance, xmlFragment) => {
     const parentVNodeProperties = tempVNodeObject.node.properties;
     const parentIsList =
       isVNode(tempVNodeObject.node) && ['ul', 'ol'].includes(tempVNodeObject.node.tagName);
+    if (parentIsList) {
+      cascadeToSublists({ listNode: tempVNodeObject.node, docxDocumentInstance });
+    }
     const inheritedStyle = parentIsList
       ? withoutListContainerStyles(parentVNodeProperties?.style)
       : parentVNodeProperties?.style;
@@ -327,6 +351,7 @@ export const buildList = async (vNode, docxDocumentInstance, xmlFragment) => {
         {
           maximumWidth: docxDocumentInstance.availableDocumentSpace,
           rowCantSplit: docxDocumentInstance.tableRowCantSplit,
+          tableDepth,
         },
         docxDocumentInstance
       );
@@ -555,6 +580,22 @@ export const buildList = async (vNode, docxDocumentInstance, xmlFragment) => {
   return listElements;
 };
 
+// A container's children, with its inheritable styles cascaded onto them (issue #268). Bare text
+// has no style of its own, so it is wrapped in a <p> that carries the inherited ones.
+const inheritContainerStyles = ({ vNode, docxDocumentInstance }) => {
+  if (
+    !docxDocumentInstance.browserLayout ||
+    !pickInheritedStyles(vNode.properties && vNode.properties.style)
+  ) {
+    return vNode.children;
+  }
+  const children = vNode.children.map((child) =>
+    isVText(child) ? new VNode('p', { style: {} }, [child]) : child
+  );
+  xmlBuilder.cascadeStyles({ parentVNode: vNode, childVNodes: children, docxDocumentInstance });
+  return children;
+};
+
 // A table normally gets a blank paragraph after it, because two tables in a
 // row otherwise merge into one in Word. A layout table — a header band, a
 // signature block — wants to sit flush against what follows, so it can turn
@@ -612,6 +653,12 @@ const buildSectionBreak = ({ section, index, lineNumber }) => {
 };
 
 async function findXMLEquivalent(docxDocumentInstance, vNode, xmlFragment, imageOptions = null) {
+  // A <math> outside of any paragraph (typically display="block") gets its own paragraph.
+  if (isEquation(vNode, docxDocumentInstance)) {
+    xmlFragment.import(await xmlBuilder.buildParagraph(vNode, {}, docxDocumentInstance));
+    return;
+  }
+
   // Use default options if not provided
   if (!imageOptions) {
     imageOptions = docxDocumentInstance.imageProcessing || defaultDocumentOptions.imageProcessing;
@@ -636,12 +683,13 @@ async function findXMLEquivalent(docxDocumentInstance, vNode, xmlFragment, image
       docxDocumentInstance.availableDocumentHeight = section.availableDocumentHeight;
       try {
         if (vNodeHasChildren(vNode)) {
+          const children = inheritContainerStyles({ vNode, docxDocumentInstance });
           // eslint-disable-next-line no-plusplus
-          for (let index = 0; index < vNode.children.length; index++) {
+          for (let index = 0; index < children.length; index++) {
             // eslint-disable-next-line no-use-before-define
             await convertVTreeToXML(
               docxDocumentInstance,
-              vNode.children[index],
+              children[index],
               xmlFragment,
               imageOptions
             );
@@ -697,9 +745,10 @@ async function findXMLEquivalent(docxDocumentInstance, vNode, xmlFragment, image
 
       // Process children normally (no content loss)
       if (vNodeHasChildren(vNode)) {
+        const children = inheritContainerStyles({ vNode, docxDocumentInstance });
         // eslint-disable-next-line no-plusplus
-        for (let index = 0; index < vNode.children.length; index++) {
-          const childVNode = vNode.children[index];
+        for (let index = 0; index < children.length; index++) {
+          const childVNode = children[index];
           // eslint-disable-next-line no-use-before-define
           await convertVTreeToXML(docxDocumentInstance, childVNode, xmlFragment, imageOptions);
         }
@@ -761,10 +810,13 @@ async function findXMLEquivalent(docxDocumentInstance, vNode, xmlFragment, image
       return;
     case 'figure':
       if (vNodeHasChildren(vNode)) {
+        const children = inheritContainerStyles({ vNode, docxDocumentInstance });
         // eslint-disable-next-line no-plusplus
-        for (let index = 0; index < vNode.children.length; index++) {
-          const childVNode = vNode.children[index];
-          if (childVNode.tagName === 'table') {
+        for (let index = 0; index < children.length; index++) {
+          const childVNode = children[index];
+          if (isEquation(childVNode, docxDocumentInstance)) {
+            await findXMLEquivalent(docxDocumentInstance, childVNode, xmlFragment, imageOptions);
+          } else if (childVNode.tagName === 'table') {
             const tableFragment = await xmlBuilder.buildTable(
               childVNode,
               {
@@ -826,7 +878,7 @@ async function findXMLEquivalent(docxDocumentInstance, vNode, xmlFragment, image
       return;
     case 'ol':
     case 'ul':
-      await buildList(vNode, docxDocumentInstance, xmlFragment);
+      await buildList({ vNode, docxDocumentInstance, xmlFragment });
       return;
     case 'img':
       const imageFragment = await buildImage(docxDocumentInstance, vNode, null, imageOptions);
@@ -860,9 +912,10 @@ async function findXMLEquivalent(docxDocumentInstance, vNode, xmlFragment, image
       return;
   }
   if (vNodeHasChildren(vNode)) {
+    const children = inheritContainerStyles({ vNode, docxDocumentInstance });
     // eslint-disable-next-line no-plusplus
-    for (let index = 0; index < vNode.children.length; index++) {
-      const childVNode = vNode.children[index];
+    for (let index = 0; index < children.length; index++) {
+      const childVNode = children[index];
       // eslint-disable-next-line no-use-before-define
       await convertVTreeToXML(docxDocumentInstance, childVNode, xmlFragment, imageOptions);
     }
@@ -946,6 +999,7 @@ async function renderDocumentFile(docxDocumentInstance, properties = {}) {
     }
   }
 
+  xmlBuilder.resetSpanAllowance(docxDocumentInstance);
   const vTree = convertHTML(docxDocumentInstance.parserOptions, docxDocumentInstance.htmlString);
 
   if (!vTree) {

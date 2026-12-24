@@ -336,6 +336,7 @@ class DocxDocument {
         : defaultDocumentOptions.table.addSpacingAfter;
     this.heading = properties.heading || defaultDocumentOptions.heading;
     this.imageProcessing = properties.imageProcessing || defaultDocumentOptions.imageProcessing;
+    this.math = properties.math || {};
     this.lastNumberingId = 0;
     this.lastMediaId = 0;
     this.lastHeaderId = 0;
@@ -512,18 +513,17 @@ class DocxDocument {
   }
 
   generateCoreXML() {
-    return generateXMLString(
-      generateCoreXML(
-        this.title,
-        this.subject,
-        this.creator,
-        this.keywords,
-        this.description,
-        this.lastModifiedBy,
-        this.revision,
-        this.createdAt,
-        this.modifiedAt
-      )
+    // Already serialized XML: running it through generateXMLString would escape its entities again.
+    return generateCoreXML(
+      this.title,
+      this.subject,
+      this.creator,
+      this.keywords,
+      this.description,
+      this.lastModifiedBy,
+      this.revision,
+      this.createdAt,
+      this.modifiedAt
     );
   }
 

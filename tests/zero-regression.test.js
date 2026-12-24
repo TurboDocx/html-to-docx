@@ -90,14 +90,36 @@ const withValidityFixes = (expected, actual) => {
   return [...differences(expectedRest, actualRest), ...stillNull];
 };
 
+// An unescaped "<" that opens no tag made 1.23.3 write a blank document. The text is now kept, so for
+// that input the document part must hold it and every other part must still match.
+const BLANKED_BY_1_23_3 = new Map([['<p><>&"</p>', '<>&"']]);
+
+const withKeptText = (entry, expected, actual) => {
+  const { [DOCUMENT]: _expectedDocument, ...expectedRest } = expected.parts;
+  const { [DOCUMENT]: actualDocument, ...actualRest } = actual.parts;
+  const text = JSON.stringify(BLANKED_BY_1_23_3.get(entry.html))
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;');
+  const lost = actualDocument?.includes(text) ? [] : [`${DOCUMENT}: lost ${text}`];
+  return [...differences(expectedRest, actualRest), ...lost];
+};
+
 // Both renders as one comparable value: whether they threw alike, and the parts that differ.
 const compare = async (entry) => {
-  const expected = await render({ convert: baseline, entry, dropLateGrids: true });
+  const expected = await render({
+    convert: baseline,
+    // 1.23.3 dropped <tfoot>. A footer must look as it would have as one more <tbody>.
+    entry: { ...entry, html: entry.html.replaceAll(/(<\/?)tfoot\b/g, '$1tbody') },
+    dropLateGrids: true,
+  });
   const actual = await render({ convert: HTMLtoDOCX, entry });
   return {
     error:
       actual.error === expected.error ? 'same' : { expected: expected.error, actual: actual.error },
-    differences: withValidityFixes(expected, actual),
+    differences: BLANKED_BY_1_23_3.has(entry.html)
+      ? withKeptText(entry, expected, actual)
+      : withValidityFixes(expected, actual),
   };
 };
 

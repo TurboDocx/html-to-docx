@@ -115,23 +115,23 @@ const normalizeSectionUnits = ({ dimensions }) => {
  * @returns {Object} - The merged and normalized document options.
  */
 
-const createDocumentOptionsAndMergeWithDefaults = (documentOptions) => {
+const createDocumentOptionsAndMergeWithDefaults = (documentOptions = {}) => {
   // Start with a shallow copy of the user-provided options to avoid mutating the original object
   const normalizedDocumentOptions = { ...documentOptions };
 
-  // Iterate over each key in the user-provided options
-  Object.keys(documentOptions).forEach((key) => {
+  // Iterate over the copy so explicit null options also use the defaults
+  Object.keys(normalizedDocumentOptions).forEach((key) => {
     switch (key) {
       case 'pageSize':
       case 'margins':
         normalizedDocumentOptions[key] = normalizeUnits(
-          documentOptions[key],
+          normalizedDocumentOptions[key],
           defaultDocumentOptions[key]
         );
         break;
       case 'fontSize':
       case 'complexScriptFontSize':
-        normalizedDocumentOptions[key] = fixupFontSize(documentOptions[key]);
+        normalizedDocumentOptions[key] = fixupFontSize(normalizedDocumentOptions[key]);
         break;
       // If there are other keys that require normalization, handle them here
       default:
@@ -141,8 +141,8 @@ const createDocumentOptionsAndMergeWithDefaults = (documentOptions) => {
   });
 
   // Every section's own page size and margins are given in the same units.
-  if (Array.isArray(documentOptions.sections)) {
-    normalizedDocumentOptions.sections = documentOptions.sections.map((section) => {
+  if (Array.isArray(normalizedDocumentOptions.sections)) {
+    normalizedDocumentOptions.sections = normalizedDocumentOptions.sections.map((section) => {
       if (typeof section !== 'object' || section === null) return section;
       const normalizedSection = { ...section };
       ['pageSize', 'margins'].forEach((key) => {
