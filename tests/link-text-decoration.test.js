@@ -119,6 +119,7 @@ describe('a link with its own style, with browserLayout', () => {
       'background-color:rgba(11,92,255,1);color:#ffffff',
       'background-color:var(--b);color:#ffcc00',
       'color:#fff',
+      'color:#fff;text-decoration:none;font-weight:bold',
       'background-color:#0000ee;color:#ffffff !important',
       'background:#0b5cff;color:var(--w)',
     ])('%s is not read', async (style) => {

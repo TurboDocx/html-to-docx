@@ -2323,7 +2323,7 @@ const linkAttributes = ({ vNode, attributes, docxDocumentInstance }) => {
     isLightColor(fixupColorCode(understood.color)) &&
     isLightColor(attributes.backgroundColor || 'ffffff')
   ) {
-    delete understood.color;
+    return attributes;
   }
   // The Hyperlink style underlines, so `none` has to be said on the run. The later declaration wins.
   const [, decoration] =
