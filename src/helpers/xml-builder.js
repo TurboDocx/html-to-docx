@@ -718,6 +718,20 @@ const textIndentOf = ({ vNode, attributes, docxDocumentInstance }) => {
   });
 };
 
+const isLightColor = (hexColor) => {
+  const [red, green, blue] = hexColor.match(/../g).map((channel) => Number.parseInt(channel, 16));
+  return 0.299 * red + 0.587 * green + 0.114 * blue > 186;
+};
+// Whether an element writes a background that light text can be read on.
+const hasDarkBackground = ({ properties }) => {
+  const background = properties?.style?.['background-color'] || properties?.style?.background;
+  return (
+    Boolean(background) &&
+    !colorlessColors.includes(background) &&
+    !isLightColor(fixupColorCode(background))
+  );
+};
+
 // Cascades a container's inheritable text styles onto its children, as CSS does. browserLayout
 // only: 1.23.3 dropped them. Font sizes become absolute on the way down, so that an em or a
 // percentage scales the size of the element it is in, once.
@@ -746,6 +760,10 @@ const cascadeStyles = ({ parentVNode, childVNodes, docxDocumentInstance }) => {
     }
   }
 
+  // The container's own background is not written, so its light text would be white on white.
+  const { color, ...inheritedWithoutColor } = inherited;
+  const isLight = Boolean(color) && isLightColor(fixupColorCode(color));
+
   childVNodes
     .filter((childVNode) => isVNode(childVNode))
     .forEach((vNode) => {
@@ -759,7 +777,10 @@ const cascadeStyles = ({ parentVNode, childVNodes, docxDocumentInstance }) => {
         });
         ownStyle['font-size'] = `${(ownFontSize || inheritedFontSize) / 2}pt`;
       }
-      applyInheritedStyles({ vNode, inherited });
+      applyInheritedStyles({
+        vNode,
+        inherited: isLight && !hasDarkBackground(vNode) ? inheritedWithoutColor : inherited,
+      });
     });
 };
 
@@ -2289,10 +2310,6 @@ const linkStyleValues = {
   'font-size': (value) => /^[1-9]\d{0,2}(?:\.\d{1,4})?(?:pt|px)$/i.test(value),
   'font-style': (value) => /^(?:italic|oblique|normal)$/i.test(value),
   'font-weight': (value) => /^(?:bold|bolder|normal|lighter|[1-9]\d{2})$/i.test(value),
-};
-const isLightColor = (hexColor) => {
-  const [red, green, blue] = hexColor.match(/../g).map((channel) => Number.parseInt(channel, 16));
-  return 0.299 * red + 0.587 * green + 0.114 * blue > 186;
 };
 const linkDecorationKeys = new Set(['text-decoration', 'text-decoration-line']);
 

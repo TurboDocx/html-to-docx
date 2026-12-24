@@ -333,3 +333,46 @@ describe('Container style inheritance (issue #268)', () => {
     await expect(bodyXml(styled, {})).resolves.toBe(plainXml);
   });
 });
+
+// A container's own background is not written, so in 1.24.0 its light text was black on white.
+describe('a light color of a container, with browserLayout', () => {
+  const dark = 'background-color:#003366;color:#ffffff';
+
+  test.each([
+    ['<div>', `<div style="${dark}"><p>x</p></div>`],
+    ['<div> with bare text', `<div style="${dark}">x</div>`],
+    ['<section>', `<section style="${dark}"><h2>x</h2></section>`],
+    ['<div> without a background', '<div style="color: white"><p>x</p></div>'],
+    ['<div> around a list', `<div style="${dark}"><ul><li>x</li></ul></div>`],
+    [
+      '<div> with a light paragraph',
+      `<div style="${dark}"><p style="background:#fafafa">x</p></div>`,
+    ],
+    [
+      '<div> with a transparent paragraph',
+      `<div style="${dark}"><p style="background:transparent">x</p></div>`,
+    ],
+    ['<table>', `<table style="${dark}"><tr><td>x</td></tr></table>`],
+    ['<thead>', `<table><thead style="${dark}"><tr><th>x</th></tr></thead></table>`],
+    ['list, in the list inside it', `<ul style="${dark}"><li>a<ul><li>x</li></ul></li></ul>`],
+    ['list item, in the list inside it', `<ul><li style="${dark}">a<ul><li>x</li></ul></li></ul>`],
+  ])('does not hide the text of a %s', async (_, html) => {
+    const [run] = runsWithText(await bodyXml(html), 'x');
+    expect(colorOf(run)).toBeNull();
+  });
+
+  test('reaches a child with a dark background of its own, and the other styles reach all', async () => {
+    const xml = await bodyXml(
+      '<div style="color:#fff;font-family:Georgia"><p style="background:#003366">x</p><p>y</p></div>'
+    );
+    const [[x], [y]] = [runsWithText(xml, 'x'), runsWithText(xml, 'y')];
+    expect(colorOf(x)).toMatch(/^ffffff$/i);
+    expect(colorOf(y)).toBeNull();
+    expect([fontOf(x), fontOf(y)]).toStrictEqual(['Georgia', 'Georgia']);
+  });
+
+  test('a dark color still reaches the text', async () => {
+    const [run] = runsWithText(await bodyXml('<div style="color:#003366"><p>x</p></div>'), 'x');
+    expect(colorOf(run)).toBe('003366');
+  });
+});
