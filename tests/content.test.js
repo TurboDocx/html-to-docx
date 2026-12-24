@@ -299,14 +299,14 @@ describe('table rows', () => {
   });
 
   it.each(['colspan="0"', 'style="column-span: 0"'])(
-    'writes the span of a cell with %s as it is',
+    'counts a cell with %s as one column',
     async (attribute) => {
       await expect(
         convert({
           html: `<table><tr><td ${attribute}>a</td></tr></table>`,
           name: 'w:gridSpan',
         })
-      ).resolves.toStrictEqual(['gridSpan[val=0]']);
+      ).resolves.toStrictEqual(['gridSpan[val=1]']);
     }
   );
 });

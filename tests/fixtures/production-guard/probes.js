@@ -96,6 +96,10 @@ const text = {
 };
 
 const tables = {
+  tableOnGridOf100: `<table><tr><td colspan="50">a</td><td colspan="50">b</td></tr><tr><td colspan="30">c</td><td colspan="70">d</td></tr></table>`,
+  tableHeadingOf80Columns: `<table><tr>${'<th rowspan="2">a</th>'.repeat(
+    78
+  )}<th colspan="2">b</th></tr><tr><th>c</th><th>d</th></tr></table>`,
   headerRows:
     '<table><thead><tr><th>h</th><th>i</th></tr></thead><tbody><tr><td>a</td><td>b</td></tr></tbody></table>',
   fixedLayout:

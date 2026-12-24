@@ -88,7 +88,10 @@ describe(`the same downloaded pictures as ${RELEASE}`, () => {
     const source = `<img src="${origin}${path}" width="100">`;
     const entry = {
       html: `<p>In text ${source}</p>${source}<table><tr><td>${source}</td></tr></table>`,
-      options: { browserLayout: true, imageProcessing: { maxRetries: 1 } },
+      options: {
+        browserLayout: true,
+        imageProcessing: { maxRetries: 1, allowPrivateNetwork: true },
+      },
     };
     await expect(compare({ name: path, entry })).resolves.toStrictEqual({
       differences: [],

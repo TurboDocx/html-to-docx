@@ -35,8 +35,8 @@ const SEQUENCES = Object.fromEntries(
     'w:tbl': 'tblPr tblGrid tr*',
     'w:tr': 'trPr tc*',
     'w:tc': 'tcPr p|tbl*',
-    'w:p': 'pPr r|hyperlink|fldSimple*',
-    'w:hyperlink': 'r*',
+    'w:p': 'pPr r|hyperlink|fldSimple|m:oMath|m:oMathPara*',
+    'w:hyperlink': 'r|m:oMath|m:oMathPara*',
     'w:fldSimple': 'r*',
     'w:r': 'rPr t|br|tab|drawing|fldChar|instrText*',
     'w:rPr': `rStyle rFonts b bCs i iCs caps smallCaps strike dstrike outline shadow emboss imprint

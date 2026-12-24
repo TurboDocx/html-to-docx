@@ -308,7 +308,8 @@ describe('downloads', () => {
     });
     const [[url, { validateStatus, ...request }]] = axios.get.mock.calls;
     expect(url).toBe('https://example.com/a.png');
-    expect(request).toStrictEqual({
+    // How it keeps off private addresses is in untrusted-input.test.js.
+    expect(request).toMatchObject({
       responseType: 'arraybuffer',
       timeout: 3000,
       maxContentLength: 5000000,

@@ -5245,7 +5245,8 @@ const wholeWidths = ({ widths, total }) => {
   const rounded = widths.map((width) => Math.max(0, Math.round(width)));
   const drift = Math.round(total) - rounded.reduce((sum, width) => sum + width, 0);
   if (rounded.length > 0 && Math.abs(drift) <= rounded.length) {
-    rounded[rounded.length - 1] += drift;
+    // Rounding up hundreds of narrow columns can add up to more than the last one has.
+    rounded[rounded.length - 1] = Math.max(0, rounded.at(-1) + drift);
   }
   return rounded;
 };
