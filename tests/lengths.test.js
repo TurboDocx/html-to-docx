@@ -163,6 +163,16 @@ describe('margin', () => {
     }
   );
 
+  it('reads only the first and third of five values', async () => {
+    const css = 'margin: 1px 2px 3px 4px 5px';
+    await expect(paragraph({ css, name: 'w:pPr' })).resolves.toStrictEqual([
+      'pPr{spacing[after=0 lineRule=auto] ind}',
+    ]);
+    await expect(
+      paragraph({ css, name: 'w:pPr', options: { browserLayout: true } })
+    ).resolves.toStrictEqual(['pPr{spacing[before=15 after=45 lineRule=auto] ind}']);
+  });
+
   it('writes a percentage as that many twips', async () => {
     await expect(paragraph({ css: 'margin: 50%', name: 'w:ind' })).resolves.toStrictEqual([
       'ind[left=50 right=50]',

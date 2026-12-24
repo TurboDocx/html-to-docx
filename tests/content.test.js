@@ -151,6 +151,8 @@ describe('text decoration', () => {
     { css: 'text-decoration-line: line-through', run: 'strike[val=true]' },
     { css: 'text-decoration-line: none', run: '' },
     { css: 'text-decoration: blink', run: '' },
+    // Both lines, for a word it does not know.
+    { css: 'text-decoration: bogus', run: 'strike[val=true] u[val=single]' },
   ])('$css', async ({ css, run }) => {
     const { body } = await render({
       html: `<p style="${css}">a</p>`,
@@ -202,6 +204,52 @@ describe('a border or padding it cannot read', () => {
           name: 'w:tcMar',
         })
       ).resolves.toStrictEqual([]);
+    }
+  );
+});
+
+describe('lists of check boxes', () => {
+  it('give a box to text that is not in an item', async () => {
+    await expect(
+      convert({
+        html: '<ul data-checklist="true">a<li data-checked="true">b</li></ul>',
+        options: { browserLayout: true },
+        name: 'w:t',
+      })
+    ).resolves.toStrictEqual(['t"\u2610"', 't"a"', 't"\u2611"', 't"b"']);
+  });
+});
+
+describe('a blockquote', () => {
+  it.each(['<figure>b</figure>', '<ul><li>b</li></ul>'])(
+    'is one paragraph, with the text of a block in it: %s',
+    async (block) => {
+      await expect(convert({ html: `<blockquote>a${block}</blockquote>` })).resolves.toStrictEqual([
+        'p{pPr{spacing[lineRule=auto] ind[left=284] jc[val=both]} r{rPr t"a"} r{rPr t"b"}}',
+      ]);
+    }
+  );
+});
+
+describe('table rows', () => {
+  it('leaves out a row without cells', async () => {
+    await expect(
+      convert({
+        html: '<table><thead><tr></tr></thead><tbody><tr><td>a</td></tr></tbody></table>',
+        name: 'w:tr',
+      })
+    ).resolves.toStrictEqual([`tr{trPr tc{tcPr p{${PLAIN} r{rPr t"a"}}}}`]);
+  });
+
+  it.each(['colspan="0"', 'style="column-span: 0"'])(
+    'writes the span of a cell with %s as it is',
+    async (attribute) => {
+      await expect(
+        convert({
+          html: `<table><tr><td ${attribute}>a</td></tr></table>`,
+          name: 'w:gridSpan',
+        })
+      ).resolves.toStrictEqual(['gridSpan[val=0]']);
     }
   );
 });
@@ -280,6 +328,11 @@ describe('lists', () => {
         what: 'children that are not items, as items',
         html: '<ul>a<li>b</li><p>c</p></ul>',
         blocks: ['a', 'b', 'c'].map((text) => item({ runs: `r{rPr t"${text}"}` })),
+      },
+      {
+        what: 'a list directly inside a list',
+        html: '<ul><ul><li>a</li></ul><li>b</li></ul>',
+        blocks: [item({ level: 1, list: 2, runs: 'r{rPr t"a"}' }), item({ runs: 'r{rPr t"b"}' })],
       },
       {
         what: 'a list inside a span, whose text is lost today',
