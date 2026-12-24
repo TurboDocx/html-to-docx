@@ -1977,9 +1977,14 @@ const buildRun = async (vNode, attributes, docxDocumentInstance) => {
     {
       let response = null;
 
-      const base64Uri = decodeURIComponent(vNode.properties.src);
-      if (base64Uri) {
-        response = await docxDocumentInstance.createMediaFile(base64Uri);
+      try {
+        response = await docxDocumentInstance.createMediaFile(
+          decodeURIComponent(vNode.properties.src)
+        );
+      } catch (error) {
+        // eslint-disable-next-line no-console
+        console.warn(`[BUILDRUN] Skipping an image that cannot be read: ${error.message}`);
+        return runFragment;
       }
 
       if (response) {
@@ -2863,7 +2868,7 @@ const processImageSource = async (docxDocumentInstance, vNode, imageSource, logC
   let base64String;
 
   // Check if this is already a data URL (from cache or previous processing)
-  if (imageSource.startsWith('data:')) {
+  if (imageSource?.startsWith('data:')) {
     // Already processed, extract base64 part
     const parsed = parseDataUrl(imageSource);
     if (!parsed) {
@@ -2901,16 +2906,16 @@ const processImageSource = async (docxDocumentInstance, vNode, imageSource, logC
     return null;
   }
 
-  const imageBuffer = Buffer.from(decodeURIComponent(base64String), 'base64');
-
-  // Validate buffer before measuring
-  if (!imageBuffer || imageBuffer.length === 0) {
-    console.warn(`[${logContext}] Empty image buffer for: ${imageSource}`);
-    return null;
-  }
-
   let imageProperties;
   try {
+    const imageBuffer = Buffer.from(decodeURIComponent(base64String), 'base64');
+
+    // Validate buffer before measuring
+    if (!imageBuffer || imageBuffer.length === 0) {
+      console.warn(`[${logContext}] Empty image buffer for: ${imageSource}`);
+      return null;
+    }
+
     imageProperties = measureImage(imageBuffer);
     if (!imageProperties || !imageProperties.width || !imageProperties.height) {
       console.warn(`[${logContext}] Invalid image properties for: ${imageSource}`);
@@ -3193,19 +3198,21 @@ const buildTableCellBorders = (tableCellBorder) => {
   return tableCellBordersFragment;
 };
 
-const buildTableCellWidth = (tableCellWidth, parentWidth) =>
-  fragment({ namespaceAlias: { w: namespaces.w } })
-    .ele('@w', 'tcW')
-    .att(
-      '@w',
-      'w',
-      // A number is already TWIPs: a fixed-layout cell's own columns.
-      typeof tableCellWidth === 'number'
-        ? String(Math.round(tableCellWidth))
-        : fixupColumnWidth(tableCellWidth, parentWidth)
-    )
-    .att('@w', 'type', 'dxa')
-    .up();
+// Undefined when the width is not a length (auto, 2em).
+const buildTableCellWidth = (tableCellWidth, parentWidth) => {
+  // A number is already TWIPs: a fixed-layout cell's own columns.
+  const width =
+    typeof tableCellWidth === 'number'
+      ? String(Math.round(tableCellWidth))
+      : fixupColumnWidth(tableCellWidth, parentWidth);
+  return Number.isFinite(Number(width))
+    ? fragment({ namespaceAlias: { w: namespaces.w } })
+        .ele('@w', 'tcW')
+        .att('@w', 'w', width)
+        .att('@w', 'type', 'dxa')
+        .up()
+    : undefined;
+};
 
 const buildCellMargin = (side, margin) =>
   fragment({ namespaceAlias: { w: namespaces.w } })
@@ -3303,7 +3310,9 @@ const buildTableCellProperties = (attributes, parentWidth) => {
           break;
         case 'width':
           const widthFragment = buildTableCellWidth(attributes[key], parentWidth);
-          childFragments.push({ name: 'tcW', fragment: widthFragment });
+          if (widthFragment) {
+            childFragments.push({ name: 'tcW', fragment: widthFragment });
+          }
           delete attributes.width;
           break;
       }
@@ -4057,11 +4066,13 @@ const buildNestedTableSentinelParagraph = () =>
 // in TWIPs; top and bottom get half. A cell's own padding overrides it.
 const DEFAULT_TABLE_CELL_MARGIN = 160;
 
+const declaredColumnSpanOf = (cellVNode) =>
+  cellVNode.properties.colSpan ||
+  (cellVNode.properties.style && cellVNode.properties.style['column-span']);
+
 // How many grid columns a cell spans.
 const columnSpanOf = (cellVNode) => {
-  const colSpan =
-    cellVNode.properties.colSpan ||
-    (cellVNode.properties.style && cellVNode.properties.style['column-span']);
+  const colSpan = declaredColumnSpanOf(cellVNode);
   return colSpan ? parseInt(colSpan) : 1;
 };
 
@@ -4658,8 +4669,11 @@ const buildTableRowProperties = (attributes) => {
     Object.keys(attributes).forEach((key) => {
       switch (key) {
         case 'tableRowHeight':
-          const tableRowHeightFragment = buildTableRowHeight(attributes[key]);
-          tableRowPropertiesFragment.import(tableRowHeightFragment);
+          // A height that is not a length (auto, 2em) sets none.
+          if (Number.isFinite(Number(attributes[key]))) {
+            const tableRowHeightFragment = buildTableRowHeight(attributes[key]);
+            tableRowPropertiesFragment.import(tableRowHeightFragment);
+          }
           // eslint-disable-next-line no-param-reassign
           delete attributes.tableRowHeight;
           break;
@@ -5122,6 +5136,17 @@ const tableChildrenInRenderOrder = (tableVNode) => [
   ...tableVNode.children.filter((childVNode) => childVNode.tagName === 'tfoot'),
 ];
 
+// HTML's own limit for a colspan, which Word also opens.
+const MAX_TABLE_COLUMNS = 1000;
+
+// Word refuses a row that reaches far past the columns its table set up; this many are safe.
+const SAFE_TABLE_COLUMNS = 63;
+
+const childrenNamed = (vNode, tagNames) =>
+  (vNode.children || []).filter(
+    (childVNode) => isVNode(childVNode) && tagNames.includes(childVNode.tagName)
+  );
+
 // The grid a table is laid over: its <col>s, or else its first row's cells and
 // their spans — as its <w:tblGrid> is built below.
 const tableGridColumnCountOf = (tableVNode) => {
@@ -5139,6 +5164,65 @@ const tableGridColumnCountOf = (tableVNode) => {
   );
   const firstRow = rows.find((childVNode) => childVNode.tagName === 'tr');
   return firstRow ? gridColumnCountOfRow(firstRow) : 0;
+};
+
+const limitColumnSpan = (cellVNode, limit) => {
+  const declared = declaredColumnSpanOf(cellVNode);
+  if (!declared) {
+    return 1;
+  }
+  // eslint-disable-next-line unicorn/prefer-number-coercion -- "2px" is 2, as in HTML
+  const span = Math.min(Math.max(Number.parseInt(declared, 10) || 1, 1), limit);
+  if (String(span) !== String(declared)) {
+    cellVNode.properties.colSpan = String(span);
+  }
+  return span;
+};
+
+// Rewrites the column spans that are not a count of columns, or that reach past the columns the
+// table has, and drops the row spans that would fill more cells than the table can sensibly hold.
+// Written back to the cells, so everything that reads a span agrees on it.
+const limitSpans = (tableVNode) => {
+  if (!vNodeHasChildren(tableVNode)) {
+    return;
+  }
+  // An empty row is not written, so row spans do not count it either.
+  const rows = [tableVNode, ...childrenNamed(tableVNode, ['thead', 'tbody', 'tfoot'])]
+    .flatMap((parentVNode) => childrenNamed(parentVNode, ['tr']))
+    .filter((rowVNode) => !isEmptyTableRow(rowVNode))
+    .map((rowVNode) => childrenNamed(rowVNode, ['td', 'th']));
+
+  rows.flat().forEach((cellVNode) => limitColumnSpan(cellVNode, MAX_TABLE_COLUMNS));
+
+  const gridColumns = Math.min(tableGridColumnCountOf(tableVNode), MAX_TABLE_COLUMNS);
+  let columnLimit = Math.max(SAFE_TABLE_COLUMNS, gridColumns);
+  rows.forEach((cells) => {
+    columnLimit = Math.max(columnLimit, cells.length);
+  });
+
+  // Counted over the whole table, so a wide heading may merge its cells over a few rows.
+  let cellsToFill = SAFE_TABLE_COLUMNS * rows.length;
+
+  rows.forEach((cells) => {
+    let spare = columnLimit - cells.length;
+    cells.forEach((cellVNode) => {
+      spare -= limitColumnSpan(cellVNode, spare + 1) - 1;
+
+      const rowsBelow = cellVNode.properties.rowSpan - 1;
+      if (rowsBelow) {
+        // Below 1 or a fraction never counts down to 0, so it runs to the last row.
+        const filled =
+          Number.isInteger(rowsBelow) && rowsBelow > 0
+            ? Math.min(rowsBelow, rows.length)
+            : rows.length;
+        if (filled > cellsToFill) {
+          delete cellVNode.properties.rowSpan;
+        } else {
+          cellsToFill -= filled;
+        }
+      }
+    });
+  });
 };
 
 // A <col>'s own width in TWIPs, or undefined when it sets none.
@@ -5196,6 +5280,7 @@ const tableGridColumnWidthsOf = ({ tableVNode, tableWidth, isFixedLayout }) => {
 };
 
 const buildTable = async (vNode, attributes, docxDocumentInstance) => {
+  limitSpans(vNode);
   const tableFragment = fragment({ namespaceAlias: { w: namespaces.w } }).ele('@w', 'tbl');
   const modifiedAttributes = { ...attributes };
   const exactPixelBorders = docxDocumentInstance.browserLayout;

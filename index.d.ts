@@ -145,6 +145,11 @@ declare namespace HTMLtoDOCX {
             minImageSize?: number;
             maxCacheSize?: number;
             maxCacheEntries?: number;
+            /**
+             * Allows image URLs on this machine and private networks (localhost, 10.x, 192.168.x,
+             * cloud metadata services). Off by default. Browsers ignore it.
+             */
+            allowPrivateNetwork?: boolean;
             svgHandling?: "convert" | "native" | "auto";
             suppressSharpWarning?: boolean;
         };

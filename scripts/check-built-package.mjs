@@ -1,0 +1,93 @@
+/* oxlint-disable node/no-top-level-await, no-await-in-loop, import/no-dynamic-require, func-name-matching, no-console, eslint-js/no-restricted-syntax -- a script, run one case at a time */
+// The private-network check depends on how the package is bundled (see rollup.config.js), which the
+// Jest tests, running the sources, cannot see. Run after a build, on the files Node users load.
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import { createRequire } from 'node:module';
+import net from 'node:net';
+
+import JSZip from 'jszip';
+
+const require = createRequire(import.meta.url);
+const PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+  'base64'
+);
+
+const requests = [];
+const server = http.createServer((request, response) => {
+  requests.push(request.headers.host.split(':')[0]);
+  const to = new URL(request.url, 'http://localhost').searchParams.get('to');
+  response.writeHead(to ? 302 : 200, to ? { location: to } : {});
+  response.end(to ? undefined : PNG);
+});
+await new Promise((resolve) => {
+  server.listen(0, '127.0.0.1', resolve);
+});
+const { port } = server.address();
+
+// Stands in for the internet: these hosts are public, and this server answers for them.
+const { createConnection } = http.Agent.prototype;
+http.Agent.prototype.createConnection = function connect(options, ...rest) {
+  return options.host.endsWith('.example')
+    ? net.connect(port, '127.0.0.1')
+    : createConnection.call(this, options, ...rest);
+};
+
+const CASES = [
+  { src: 'http://public.example/a.png', loads: true, reaches: ['public.example'] },
+  {
+    src: 'http://public.example/a.png?to=http://other.example/b.png',
+    loads: true,
+    reaches: ['public.example', 'other.example'],
+  },
+  {
+    src: `http://public.example/a.png?to=http://127.0.0.1:${port}/b.png`,
+    loads: false,
+    reaches: ['public.example'],
+  },
+  {
+    src: `http://public.example/a.png?to=http://localhost:${port}/b.png`,
+    loads: false,
+    reaches: ['public.example'],
+  },
+  { src: `http://localhost:${port}/a.png`, loads: false, reaches: [] },
+  { src: `http://127.0.0.1:${port}/a.png`, loads: false, reaches: [] },
+  {
+    src: `http://localhost:${port}/a.png`,
+    allowPrivateNetwork: true,
+    loads: true,
+    reaches: ['localhost'],
+  },
+  ...[false, true].map((allowPrivateNetwork) => ({
+    src: `data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='9' height='9'/>`,
+    allowPrivateNetwork,
+    // Bold text: a paragraph of its own takes base64 pictures only.
+    wrap: 'b',
+    loads: true,
+    reaches: [],
+  })),
+];
+
+const { error, warn } = console;
+console.error = () => {};
+console.warn = () => {};
+for (const file of ['html-to-docx.umd.js', 'html-to-docx.esm.js']) {
+  const path = `../dist/${file}`;
+  const loaded = file.includes('esm') ? await import(path) : require(path);
+  const HTMLtoDOCX = loaded.default ?? loaded;
+  for (const { src, allowPrivateNetwork, wrap = 'span', loads, reaches } of CASES) {
+    requests.length = 0;
+    const docx = await HTMLtoDOCX(`<p><${wrap}>text<img src="${src}"></${wrap}></p>`, null, {
+      imageProcessing: { maxRetries: 1, allowPrivateNetwork },
+    });
+    const zip = await JSZip.loadAsync(docx);
+    const xml = await zip.file('word/document.xml').async('string');
+    assert.deepEqual(requests, reaches, `${file}: requests made for ${src}`);
+    assert.equal(xml.includes('<w:drawing'), loads, `${file}: image from ${src}`);
+  }
+}
+Object.assign(console, { error, warn });
+server.close();
+server.closeAllConnections();
+console.log('Built package: private addresses are refused, public ones load.');

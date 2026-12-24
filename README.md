@@ -445,6 +445,7 @@ Full examples can be found under `example/`, including a complete
     - `maxTimeout` <?[Number]> maximum timeout in milliseconds. Defaults to `30000` (30 seconds).
     - `minImageSize` <?[Number]> minimum image size in bytes. Defaults to `1024` (1KB).
     - `maxCacheSize` <?[Number]> maximum total cache size in bytes (LRU cache limit to prevent OOM). Defaults to `20971520` (20MB).
+    - `allowPrivateNetwork` <?[Boolean]> allow image URLs on this machine and private networks (localhost, `10.x`, `192.168.x`, cloud metadata services). Defaults to `false`: such images are left out. Set it only for HTML you trust. Browsers ignore it.
     - `maxCacheEntries` <?[Number]> maximum number of unique images in cache (LRU eviction). Defaults to `100`.
     - `svgHandling` <?[String]> strategy for handling SVG images. Defaults to `'convert'`. Options:
       - `'convert'` - Converts SVG to PNG for maximum compatibility with all Word versions (requires `sharp` package)
