@@ -179,7 +179,7 @@
     "typescript": "^5.8.3"
   },
   "dependencies": {
-    "axios": "^1.20.0",
+    "axios": "^1.22.0",
     "color-name": "^1.1.4",
     "html-entities": "^2.3.3",
     "html-minifier-terser": "^7.2.0",
@@ -189,7 +189,7 @@
     "lru-cache": "^10.4.3",
     "mime-types": "^2.1.35",
     "nanoid": "^3.3.18",
-    "probe-image-size": "^7.4.0",
+    "probe-image-size": "^7.5.0",
     "xmlbuilder2": "2.1.2"
   },
   "overrides": {
