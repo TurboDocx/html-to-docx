@@ -10,25 +10,18 @@
  * Related issue: https://github.com/TurboDocx/html-to-docx/issues/254
  */
 
-import { execFileSync } from 'child_process';
-import fs from 'fs';
-import os from 'os';
-import path from 'path';
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 
-import HTMLtoDOCX from '../index.js';
+import HTMLtoDOCX from '../index';
 
 const RENDER_TIMEOUT_MS = 180000;
 
-const hasSoffice = () => {
-  try {
-    execFileSync('soffice', ['--version'], { stdio: 'ignore', timeout: 60000 });
-    return true;
-  } catch (error) {
-    return false;
-  }
-};
-
-const describeRender = process.env.RENDER_TESTS === '1' && hasSoffice() ? describe : describe.skip;
+// Skipped unless asked for; asked for without soffice, it fails rather than passing unseen.
+// eslint-disable-next-line node/no-process-env
+const describeRender = process.env.RENDER_TESTS === '1' ? describe : describe.skip;
 
 const HEADER = '<p><span style="font-family: Verdana">页眉</span></p>';
 const FOOTER = '<p><span style="font-family: Tahoma">页脚</span></p>';
@@ -59,7 +52,7 @@ const CASES = [
   ['the page footer', '页脚', 'Tahoma'],
 ];
 
-/** The East Asian and Latin fonts set on the span holding `text` in a flat OpenDocument file. */
+// The East Asian and Latin fonts set on the span holding `text` in a flat OpenDocument file.
 const fontsOf = ({ odt, text }) => {
   const span = odt.match(new RegExp(`<text:span text:style-name="([^"]+)">[^<]*${text}`));
   if (!span) return { eastAsian: undefined, latin: undefined };
