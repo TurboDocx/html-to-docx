@@ -26,9 +26,9 @@ const generateHeadingStyleXML = (headingId, heading) => {
   let spacingXml = '';
   if (heading.spacing) {
     const spacingBeforeXml =
-      heading.spacing.before !== undefined ? `w:before="${heading.spacing.before}"` : '';
+      heading.spacing.before !== undefined ? `w:before="${escapeXml(heading.spacing.before)}"` : '';
     spacingAfterXml =
-      heading.spacing.after !== undefined ? `w:after="${heading.spacing.after}"` : '';
+      heading.spacing.after !== undefined ? `w:after="${escapeXml(heading.spacing.after)}"` : '';
     spacingXml =
       spacingBeforeXml || spacingAfterXml
         ? `<w:spacing ${spacingBeforeXml} ${spacingAfterXml} />`
@@ -85,10 +85,12 @@ const generateStylesXML = (
 	<w:docDefaults>
 	  <w:rPrDefault>
 		<w:rPr>
-		  <w:rFonts w:ascii="${font}" w:eastAsiaTheme="minorHAnsi" w:hAnsiTheme="minorHAnsi" w:cstheme="minorBidi" />
-		  <w:sz w:val="${fontSize}" />
-		  <w:szCs w:val="${complexScriptFontSize}" />
-		  <w:lang w:val="${lang}" w:eastAsia="${lang}" w:bidi="ar-SA" />
+		  <w:rFonts w:ascii="${escapeXml(
+        font
+      )}" w:eastAsiaTheme="minorHAnsi" w:hAnsiTheme="minorHAnsi" w:cstheme="minorBidi" />
+		  <w:sz w:val="${escapeXml(fontSize)}" />
+		  <w:szCs w:val="${escapeXml(complexScriptFontSize)}" />
+		  <w:lang w:val="${escapeXml(lang)}" w:eastAsia="${escapeXml(lang)}" w:bidi="ar-SA" />
 		</w:rPr>
 	  </w:rPrDefault>
 	  <w:pPrDefault>

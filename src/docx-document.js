@@ -110,7 +110,10 @@ function generateXMLString(xmlString, direction) {
     xmlDocumentString.root().import(rtlStyle);
   }
 
-  return xmlDocumentString.toString({ prettyPrint: true });
+  // xmlbuilder2 does not decode the entities of the XML it parses, and escapes their `&` again.
+  return xmlDocumentString
+    .toString({ prettyPrint: true })
+    .replaceAll(/&amp;(amp|lt|gt|quot|apos);/g, '&$1;');
 }
 
 async function generateSectionXML(vTree, type = 'header') {
