@@ -558,38 +558,6 @@ const resolveFontSize = ({ fontSizeString, docxDocumentInstance, inheritedFontSi
   return resolvedFontSize > 0 ? Math.round(resolvedFontSize) : undefined;
 };
 
-// Cascades a container's inheritable text styles onto its children, as CSS does. browserLayout
-// only: 1.23.3 dropped them. Font sizes become absolute on the way down, so that an em or a
-// percentage scales the size of the element it is in, once.
-const cascadeStyles = ({ parentVNode, childVNodes, docxDocumentInstance }) => {
-  const inherited = pickInheritedStyles(parentVNode.properties && parentVNode.properties.style);
-  if (!inherited || !layoutOf(docxDocumentInstance).browserLayout) return;
-
-  const inheritedFontSize = resolveFontSize({
-    fontSizeString: inherited['font-size'],
-    docxDocumentInstance,
-  });
-  if (inheritedFontSize) {
-    inherited['font-size'] = `${inheritedFontSize / 2}pt`;
-  }
-
-  childVNodes
-    .filter((childVNode) => isVNode(childVNode))
-    .forEach((vNode) => {
-      const ownStyle = vNode.properties && vNode.properties.style;
-      if (inheritedFontSize && ownStyle && ownStyle['font-size']) {
-        const [, percentage] = String(ownStyle['font-size']).match(/^\s*([\d.]+)%\s*$/) || [];
-        const ownFontSize = resolveFontSize({
-          fontSizeString: percentage ? `${percentage / 100}em` : ownStyle['font-size'],
-          docxDocumentInstance,
-          inheritedFontSize,
-        });
-        ownStyle['font-size'] = `${(ownFontSize || inheritedFontSize) / 2}pt`;
-      }
-      applyInheritedStyles({ vNode, inherited });
-    });
-};
-
 // eslint-disable-next-line eslint-js/consistent-return
 const fixupRowHeight = (rowHeightString, parentHeight = 0) => {
   if (pointRegex.test(rowHeightString)) {
@@ -703,6 +671,98 @@ const fixupParagraphSpacing = (marginString) => {
   return typeof spacing === 'number' && Number.isFinite(spacing) ? spacing : undefined;
 };
 
+// Elements whose CSS text-indent maps to the first line of <w:ind>. A list item is not one of
+// them: its first line is where Word puts the bullet or number.
+const textIndentTags = new Set(['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6']);
+
+// The font size, in half-points, that an em is a multiple of when nothing sets one: the heading
+// style's on a heading, the document's anywhere else.
+const defaultFontSizeOf = ({ tagName, docxDocumentInstance }) => {
+  const [, level] = /^h([1-6])$/.exec(tagName) || [];
+  const style = `heading${level}`;
+  return (
+    (level &&
+      (docxDocumentInstance.heading?.[style]?.fontSize ||
+        defaultDocumentOptions.heading[style].fontSize)) ||
+    docxDocumentInstance.fontSize ||
+    defaultDocumentOptions.fontSize
+  );
+};
+
+// Converts a CSS text-indent to TWIPs, negative for a hanging indent. `fontSize` is the element's
+// own, in half-points. Returns undefined for values Word has no first-line indent for (a
+// percentage, a keyword), so the paragraph keeps its style's.
+const textIndentToTWIP = ({ textIndent, fontSize, docxDocumentInstance }) => {
+  const [, sign, length] = /^([+-]?)(.+)$/.exec(String(textIndent).trim()) || [];
+  if (!length) return undefined;
+  const [, count, unit] = /^((?:\d*\.)?\d+)(r?em)$/i.exec(length) || [];
+  const emSize =
+    unit && unit.toLowerCase() === 'rem'
+      ? docxDocumentInstance.fontSize || defaultDocumentOptions.fontSize
+      : fontSize;
+  const indent = unit ? HIPToTWIP(Number(count) * emSize) : absoluteLengthToTWIP(length);
+  return sign === '-' && indent ? -indent : indent;
+};
+
+// A paragraph's own text-indent in TWIPs. `attributes` are the ones its other styles gave: an em is
+// a multiple of the font size, which may be declared after the indent.
+const textIndentOf = ({ vNode, attributes, docxDocumentInstance }) => {
+  if (!isVNode(vNode) || !textIndentTags.has(vNode.tagName)) return undefined;
+  const textIndent = vNode.properties?.style?.['text-indent'];
+  if (!textIndent || attributes.numbering || attributes.checklist) return undefined;
+  return textIndentToTWIP({
+    textIndent,
+    fontSize:
+      attributes.fontSize || defaultFontSizeOf({ tagName: vNode.tagName, docxDocumentInstance }),
+    docxDocumentInstance,
+  });
+};
+
+// Cascades a container's inheritable text styles onto its children, as CSS does. browserLayout
+// only: 1.23.3 dropped them. Font sizes become absolute on the way down, so that an em or a
+// percentage scales the size of the element it is in, once.
+const cascadeStyles = ({ parentVNode, childVNodes, docxDocumentInstance }) => {
+  const inherited = pickInheritedStyles(parentVNode.properties && parentVNode.properties.style);
+  if (!inherited || !layoutOf(docxDocumentInstance).browserLayout) return;
+
+  const inheritedFontSize = resolveFontSize({
+    fontSizeString: inherited['font-size'],
+    docxDocumentInstance,
+  });
+  if (inheritedFontSize) {
+    inherited['font-size'] = `${inheritedFontSize / 2}pt`;
+  }
+  // An em is the container's, not that of the paragraph that inherits the indent.
+  if (inherited['text-indent']) {
+    const textIndent = textIndentToTWIP({
+      textIndent: inherited['text-indent'],
+      fontSize:
+        inheritedFontSize ||
+        defaultFontSizeOf({ tagName: parentVNode.tagName, docxDocumentInstance }),
+      docxDocumentInstance,
+    });
+    if (textIndent !== undefined) {
+      inherited['text-indent'] = `${textIndent / 20}pt`;
+    }
+  }
+
+  childVNodes
+    .filter((childVNode) => isVNode(childVNode))
+    .forEach((vNode) => {
+      const ownStyle = vNode.properties && vNode.properties.style;
+      if (inheritedFontSize && ownStyle && ownStyle['font-size']) {
+        const [, percentage] = String(ownStyle['font-size']).match(/^\s*([\d.]+)%\s*$/) || [];
+        const ownFontSize = resolveFontSize({
+          fontSizeString: percentage ? `${percentage / 100}em` : ownStyle['font-size'],
+          docxDocumentInstance,
+          inheritedFontSize,
+        });
+        ownStyle['font-size'] = `${(ownFontSize || inheritedFontSize) / 2}pt`;
+      }
+      applyInheritedStyles({ vNode, inherited });
+    });
+};
+
 // CSS padding is read on table cells only, where it maps to <w:tcMar> — the
 // per-cell override of the table's <w:tblCellMar>. Everywhere else Word has no
 // box to put it in.
@@ -810,6 +870,76 @@ const parseParagraphBorder = (borderString) => {
     size: Math.min(96, Math.max(2, Math.round(size))),
     spacing: paragraphBorderSpacing,
     color,
+  };
+};
+
+// The line of an <hr>, as a paragraph border side, or null when its styles hide it. A browser
+// draws an empty box: a bar when it has a height and a background, else its top or bottom border,
+// which is a gray line of 1px unless the styles say otherwise.
+const horizontalRuleLine = (style) => {
+  const height = borderWidthToEighthPoints(String(style.height).trim());
+  const fill = [style['background-color'], style.background].find(
+    (color) => color && !colorlessColors.includes(color) && isColorCode(color)
+  );
+  if (height > 0 && fill) {
+    return parseParagraphBorder(`${height / 8}pt solid ${fill}`);
+  }
+
+  // Later tokens win in parseParagraphBorder, so a longhand is added after what it overrides.
+  const color = style.color || 'gray';
+  const borders = { top: `1px solid ${color}`, bottom: `1px solid ${color}` };
+  Object.entries(style).forEach(([property, value]) => {
+    const [name, side, longhand] =
+      property.match(/^border(?:-(top|bottom))?(-(?:width|style|color))?$/) || [];
+    if (!name) return;
+    // The longhands of the whole border take a value per side: top, right, bottom, left.
+    const values = String(value).match(/[^\s(]+(?:\([^)]*\))?/g) || [];
+    const perSide = longhand && !side;
+    const bySide = { top: perSide ? values[0] : value, bottom: perSide ? values[2] : value };
+    (side ? [side] : ['top', 'bottom']).forEach((key) => {
+      const added = bySide[key] || values[0];
+      borders[key] = longhand ? `${borders[key]} ${added}` : `${color} ${added}`;
+    });
+  });
+  return parseParagraphBorder(borders.top) || parseParagraphBorder(borders.bottom);
+};
+
+// What buildParagraph draws an <hr> as: an empty paragraph, 1pt high, with the line as its bottom
+// border. Its other styles have no text to act on, apart from the margins and the page breaks.
+const horizontalRuleParagraph = ({ vNode, attributes, docxDocumentInstance }) => {
+  const style = (vNode.properties && vNode.properties.style) || {};
+  const { lineHeight, lineRule, ...paragraphAttributes } = attributes || {};
+  const border = horizontalRuleLine(style);
+  // Word joins paragraphs with equal borders into one box and draws their line once. No other
+  // paragraph has its border at this distance, and the one between two rules keeps both.
+  const line = border && { ...border, spacing: 0 };
+  const fontSize =
+    resolveFontSize({
+      fontSizeString: style['font-size'],
+      docxDocumentInstance,
+      inheritedFontSize: paragraphAttributes.fontSize,
+    }) ||
+    paragraphAttributes.fontSize ||
+    docxDocumentInstance.fontSize;
+  // The marker of a list item takes the size of the paragraph it is in.
+  const { numbering, checklist, isContinuation } = paragraphAttributes;
+  const hasMarker = (numbering || checklist) && !isContinuation;
+  const halfAnEm = `${fontSize / 4}pt`;
+  const kept = Object.entries(style).filter(([property]) => /^(margin|page-break)/.test(property));
+
+  return {
+    vNode: new VNode('p', {
+      style: {
+        'margin-top': halfAnEm,
+        'margin-bottom': halfAnEm,
+        ...(hasMarker ? {} : { 'font-size': '1pt' }),
+        ...Object.fromEntries(kept),
+      },
+    }),
+    attributes: {
+      ...paragraphAttributes,
+      ...(line && { paragraphBorders: { bottom: line, between: line } }),
+    },
   };
 };
 
@@ -1184,6 +1314,19 @@ const modifiedStyleAttributesBuilder = (docxDocumentInstance, vNode, attributes,
     const htmlAlign = vNode.properties.attributes.align;
     if (htmlAlign && ['left', 'right', 'center', 'justify'].includes(htmlAlign.toLowerCase())) {
       modifiedAttributes.textAlign = htmlAlign.toLowerCase();
+    }
+  }
+
+  if (browserLayout && options && options.isParagraph) {
+    const textIndent = textIndentOf({
+      vNode,
+      attributes: modifiedAttributes,
+      docxDocumentInstance,
+    });
+    // Text must stay on the page: pages hide it from the screen with `text-indent: -9999px`.
+    const firstLine = Math.max(textIndent, -(modifiedAttributes.indentation?.left || 0));
+    if (firstLine && firstLine < docxDocumentInstance.availableDocumentSpace) {
+      modifiedAttributes.indentation = { ...modifiedAttributes.indentation, firstLine };
     }
   }
 
@@ -2325,7 +2468,7 @@ const buildSpacing = (lineSpacing, beforeSpacing, afterSpacing, lineRule = 'auto
   return spacingFragment;
 };
 
-const buildIndentation = ({ left, right }) => {
+const buildIndentation = ({ left, right, firstLine }) => {
   const indentationFragment = fragment({
     namespaceAlias: { w: namespaces.w },
   }).ele('@w', 'ind');
@@ -2335,6 +2478,11 @@ const buildIndentation = ({ left, right }) => {
   }
   if (right) {
     indentationFragment.att('@w', 'right', right);
+  }
+  if (firstLine > 0) {
+    indentationFragment.att('@w', 'firstLine', firstLine);
+  } else if (firstLine < 0) {
+    indentationFragment.att('@w', 'hanging', -firstLine);
   }
 
   indentationFragment.up();
@@ -2358,7 +2506,7 @@ const buildHorizontalAlignment = (horizontalAlignment) => {
     .up();
 };
 
-// Builds <w:pBdr> from { top, left, bottom, right } sides of
+// Builds <w:pBdr> from { top, left, bottom, right, between } sides of
 // { size, spacing, color, stroke }. Without arguments it emits the white
 // padding borders used for shaded block paragraphs.
 const buildParagraphBorder = (borders = paragraphBordersObject) => {
@@ -2368,7 +2516,7 @@ const buildParagraphBorder = (borders = paragraphBordersObject) => {
   );
   const bordersObject = cloneDeep(borders);
 
-  paragraphBorderSides.forEach((borderName) => {
+  [...paragraphBorderSides, 'between'].forEach((borderName) => {
     if (bordersObject[borderName]) {
       const { size, spacing, color, stroke } = bordersObject[borderName];
 
@@ -3003,6 +3151,10 @@ const paragraphMarkFormatting = [
 ];
 
 const buildParagraph = async (vNode, attributes, docxDocumentInstance) => {
+  if (isVNode(vNode) && vNode.tagName === 'hr' && layoutOf(docxDocumentInstance).browserLayout) {
+    const rule = horizontalRuleParagraph({ vNode, attributes, docxDocumentInstance });
+    return buildParagraph(rule.vNode, rule.attributes, docxDocumentInstance);
+  }
   const paragraphFragment = fragment({ namespaceAlias: { w: namespaces.w } }).ele('@w', 'p');
   const modifiedAttributes = modifiedStyleAttributesBuilder(
     docxDocumentInstance,

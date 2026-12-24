@@ -45,6 +45,26 @@ const containerStyles = {
 
 const inBothLayouts = (document) => [`${document} (browserLayout)`, `${document} (every option)`];
 
+const horizontalRules = {
+  reason: 'With browserLayout, an <hr> is a line (#102)',
+  part: 'word/document.xml',
+};
+const horizontalRule = (indentation = '') =>
+  [
+    '    <w:p>',
+    '      <w:pPr>',
+    '        <w:pBdr>',
+    '          <w:bottom w:color="808080" w:space="0" w:sz="6" w:val="single">',
+    '          <w:between w:color="808080" w:space="0" w:sz="6" w:val="single">',
+    '        <w:spacing w:after="110" w:before="110" w:lineRule="auto">',
+    `${indentation}        <w:rPr>`,
+    '          <w:sz w:val="2">',
+    '      <w:r>',
+    '        <w:rPr>',
+    '          <w:sz w:val="2">',
+    '',
+  ].join('\n');
+
 const keptText = {
   reason: 'HTML that the minifier rejects keeps its text, instead of a blank document (#286)',
   part: 'word/document.xml',
@@ -119,6 +139,19 @@ const intendedDifferences = [
     // The newline between the picture and </pre>.
     from: /(?<=<w:rFonts w:ascii="Courier" [^>]*>\n {8}<w:t xml:space="preserve">\n)(?= {4}<w:p>\n)/g,
     to: lineBreak,
+  },
+  {
+    ...horizontalRules,
+    cases: inBothLayouts('tests/list-multiple-paragraphs.test.js#48'),
+    from: /(?<=^ {2}<w:body>\n)(?! {4}<w:p>\n {6}<w:pPr>\n {8}<w:pBdr>)/gm,
+    to: horizontalRule(),
+  },
+  {
+    ...horizontalRules,
+    // In a list item it was an empty paragraph.
+    cases: inBothLayouts('tests/list-multiple-paragraphs.test.js#49'),
+    from: / {4}<w:p>\n {6}<w:pPr>\n {8}<w:spacing w:lineRule="auto">\n( {8}<w:ind [^>]*>\n) {6}<w:r>\n {8}<w:rPr>\n(?= {4}<w:p>\n)/g,
+    to: (_, indentation) => horizontalRule(indentation),
   },
   {
     reason: 'The rows of a <tfoot> are written, below the others (#208)',
@@ -198,6 +231,20 @@ const intendedDifferences = [
       'tests/xml-escape.test.js#1 (every option)',
     ],
     ...inTwoSections({ text: '"&lt;/div&gt;&lt;p&gt;Last section&lt;/p&gt;"' }),
+  },
+  {
+    reason: 'With browserLayout, text-indent indents the first line of a paragraph (#140)',
+    cases: ['browserLayout: textIndents'],
+    part: 'word/document.xml',
+    from: /(?<=<w:spacing [^>]*>\n)(?=(?: {8}<w:rPr>\n(?: {10}<.*\n)*)? {6}<w:r>\n(?: {8,}<.*\n)* {10}"([acd])"\n)/g,
+    to: (_, text) => {
+      const indent = {
+        a: 'w:firstLine="600"',
+        c: 'w:firstLine="400"',
+        d: 'w:firstLine="400"',
+      }[text];
+      return `        <w:ind ${indent}>\n`;
+    },
   },
 ];
 

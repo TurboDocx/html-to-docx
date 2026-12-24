@@ -114,10 +114,11 @@ async function generateContainer(
   await addFilesToContainer(zip, contentHTML, normalizedDocumentOptions, headerHTML, footerHTML);
 
   const buffer = await zip.generateAsync({ type: 'arraybuffer' });
-  if (Object.prototype.hasOwnProperty.call(global, 'Buffer')) {
-    return Buffer.from(new Uint8Array(buffer));
+  if (Object.prototype.hasOwnProperty.call(globalThis, 'Buffer')) {
+    // The page's own: in the browser builds a bare Buffer is the one bundled for reading pictures.
+    return globalThis.Buffer.from(new Uint8Array(buffer));
   }
-  if (Object.prototype.hasOwnProperty.call(global, 'Blob')) {
+  if (Object.prototype.hasOwnProperty.call(globalThis, 'Blob')) {
     // eslint-disable-next-line no-undef
     return new Blob([buffer], {
       type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',

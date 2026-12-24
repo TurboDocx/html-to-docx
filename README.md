@@ -236,44 +236,16 @@ npm run build:browser:prod
 
 ### Browser Usage
 
-Include the standalone browser build directly in your HTML:
+Include the standalone browser build directly in your HTML. Versions up to 1.24.0 also need the globals `global`, `process` and `Buffer` to be defined before the script loads; see the README of your version.
 
 ```html
 <!DOCTYPE html>
 <html>
 <head>
+  <meta charset="utf-8">
   <title>HTML to DOCX Demo</title>
 </head>
 <body>
-  <!-- 
-    Polyfills for Node.js globals (required)
-    Note: While rollup-plugin-polyfill-node bundles most Node.js polyfills,
-    these runtime globals must be set before the library loads because
-    some dependencies check for them synchronously during initialization.
-  -->
-  <script>
-    if (typeof global === 'undefined') window.global = window;
-    if (typeof process === 'undefined') window.process = { env: {} };
-    if (typeof Buffer === 'undefined') {
-      window.Buffer = {
-        from: function(data, encoding) {
-          if (typeof data === 'string') {
-            // Handle base64 and utf-8 encoding
-            if (encoding === 'base64') {
-              var binary = atob(data);
-              var bytes = new Uint8Array(binary.length);
-              for (var i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-              return bytes;
-            }
-            return new TextEncoder().encode(data);
-          }
-          return new Uint8Array(data);
-        },
-        isBuffer: function() { return false; }
-      };
-    }
-  </script>
-  
   <!-- Include the standalone browser build -->
   <script src="path/to/html-to-docx.browser.js"></script>
   
@@ -463,6 +435,7 @@ Full examples can be found under `example/`, including a complete
 By default the converter writes what 1.23.3 wrote. Pass `browserLayout: true` to lay the document out the way a browser renders the HTML instead, which is what you want when the HTML comes from an editor or a page whose look must survive the export. With it on:
 
 - paragraph `margin-top` / `margin-bottom`, CSS `line-height`, `em` / `rem` font sizes, `font-weight` below 600 as not bold, `font-style: italic`, paragraph borders, tab characters (see below) and line breaks inside `<pre>`;
+- `<hr>` as a horizontal line (see below);
 - table cell `padding`, table `margin-left` indent, `table-layout: fixed`, `<thead>` rows repeated at the top of every page, and `data-no-spacing-after`;
 - floating tables and pictures, picture crop, border and transparency, and alt text on the drawing itself (see below);
 - text styles (`color`, `font-*`, `line-height`, `text-align`, `text-shadow`, `text-transform`) set on a container such as `<div>`, `<section>` or `<table>` are inherited by its content;
@@ -565,11 +538,18 @@ With `browserLayout: true`, on paragraph-level elements (`<p>`, `<h1>`–`<h6>`,
 - A multiple is written as `w:line` in 240ths of a line with `w:lineRule="auto"`, so it stays the same multiple at every font size — `line-height: 1.5` (or `150%`) is `w:line="360"` whether the text is 8px or 30px, while an absolute value such as `20px` becomes `w:lineRule="atLeast"`.
 - `font-style: italic` (or `oblique`) makes the run italic and `font-style: normal` switches italic off, as `font-weight` does for bold.
 - `font-weight: normal`, or a numeric weight below 600, switches bold OFF (`<w:b w:val="0"/>`) rather than simply leaving it unset, so it removes the bold a heading carries from its style — a `<strong>` nested inside that heading still comes out bold.
+- `text-indent` indents the first line of a `<p>` or `<h1>`–`<h6>`, and a negative value hangs the other lines (px, pt, cm, in, em or rem). Set on a `<div>` or `<section>` it is inherited, but not through a table. It is not read on list items, whose first line holds the bullet or number, nor in %. A hanging indent needs a `margin-left` in px, pt, cm or in on the same paragraph, and goes no further than that; an indent wider than the page is left out.
 - `border`, `border-top`, `border-right`, `border-bottom` and `border-left` become paragraph borders. `solid`, `dashed`, `dotted` and `double` are supported (other visible styles render as a single line), widths are clamped to Word's 1/4pt–12pt range, and the border sits 1pt from the text. Word joins identical borders on consecutive paragraphs into one box.
 
 ```html
 <h2 style="margin-top: 24px; margin-bottom: 8px; border-bottom: 1px solid #1f4e79">Summary</h2>
 <p style="line-height: 22.5px; margin-bottom: 12px">Body text</p>
+```
+
+An `<hr>` becomes an empty paragraph with a border: a gray line of 1px, as in a browser. Its `border` (or `border-top` / `border-bottom`), `color`, `margin` and page breaks are read, and so are `height` with a `background-color` for a solid bar. The line always spans the text width: `width` is not read. Without `browserLayout`, an `<hr>` draws nothing.
+
+```html
+<hr style="border: 0; border-top: 2px dashed #1f4e79; margin: 20px 0">
 ```
 
 ### Text
