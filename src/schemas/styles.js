@@ -25,10 +25,12 @@ const generateHeadingStyleXML = (headingId, heading) => {
   let spacingAfterXml = '';
   let spacingXml = '';
   if (heading.spacing) {
-    const spacingBeforeXml =
-      heading.spacing.before !== undefined ? `w:before="${escapeXml(heading.spacing.before)}"` : '';
-    spacingAfterXml =
-      heading.spacing.after !== undefined ? `w:after="${escapeXml(heading.spacing.after)}"` : '';
+    const spacingBeforeXml = ![undefined, null].includes(heading.spacing.before)
+      ? `w:before="${escapeXml(heading.spacing.before)}"`
+      : '';
+    spacingAfterXml = ![undefined, null].includes(heading.spacing.after)
+      ? `w:after="${escapeXml(heading.spacing.after)}"`
+      : '';
     spacingXml =
       spacingBeforeXml || spacingAfterXml
         ? `<w:spacing ${spacingBeforeXml} ${spacingAfterXml} />`

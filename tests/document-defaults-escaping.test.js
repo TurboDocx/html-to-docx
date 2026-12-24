@@ -5,8 +5,12 @@ import HTMLtoDOCX from '../index';
 const HOSTILE = 'A&B" x="1"/><w:evil/><w:x y="';
 const ESCAPED = 'A&amp;B&quot; x=&quot;1&quot;/&gt;&lt;w:evil/&gt;&lt;w:x y=&quot;';
 
-const readParts = async (options) => {
-  const zip = await JSZip.loadAsync(await HTMLtoDOCX('<p>x</p>', null, options));
+// Text where Word wants a number is not a valid document, only a harmless one: this one skips the
+// check of tests/helpers/check-every-document.js.
+const { default: convertUnchecked } = jest.requireActual('../index');
+
+const readParts = async (options, convert = HTMLtoDOCX) => {
+  const zip = await JSZip.loadAsync(await convert('<p>x</p>', null, options));
   const [styles, theme] = await Promise.all(
     ['word/styles.xml', 'word/theme/theme1.xml'].map((name) => zip.file(name).async('string'))
   );
@@ -29,13 +33,13 @@ describe('document defaults in styles.xml and theme1.xml', () => {
     ['heading spacing before', { heading: { heading1: { spacing: { before: HOSTILE } } } }],
     ['heading spacing after', { heading: { heading1: { spacing: { after: HOSTILE } } } }],
   ])('%s is written as text, never as markup', async (_name, options) => {
-    const { styles } = await readParts(options);
+    const { styles } = await readParts(options, convertUnchecked);
 
     expect(styles).toContain(`"${ESCAPED}"`);
     expect(styles).not.toContain('<w:evil');
   });
 
-  test('an ampersand in a font name no longer makes the export throw', async () => {
+  test('an ampersand in a font name is kept', async () => {
     const { styles } = await readParts({ font: 'Smith & Sons' });
 
     expect(styles).toContain('w:ascii="Smith &amp; Sons"');
@@ -53,10 +57,28 @@ describe('document defaults in styles.xml and theme1.xml', () => {
     expect(styles).toContain('w:ascii="A &amp;lt; B"');
   });
 
-  test('a null heading spacing does not make the export throw', async () => {
-    await expect(
-      readParts({ heading: { heading1: { spacing: { before: null } } } })
-    ).resolves.toBeDefined();
+  test('quotes in a list of fonts are kept', async () => {
+    const single = await readParts({ font: "'Open Sans', Arial" });
+    const double = await readParts({ font: '"Open Sans", Arial' });
+
+    // As 1.24.0 writes it.
+    expect(single.styles).toContain(`w:ascii="'Open Sans', Arial"`);
+    expect(single.theme).toContain(`typeface="'Open Sans', Arial"`);
+    expect(double.styles).toContain('w:ascii="&quot;Open Sans&quot;, Arial"');
+  });
+
+  test('an escaped apostrophe keeps its literal text', async () => {
+    const { styles } = await readParts({ font: 'A&apos;B' });
+
+    expect(styles).toContain('w:ascii="A&amp;apos;B"');
+  });
+
+  test('a null heading spacing is left out', async () => {
+    const { styles } = await readParts({
+      heading: { heading1: { spacing: { before: null, after: null } } },
+    });
+
+    expect(styles).not.toContain('"null"');
   });
 
   test('ordinary values are written unchanged', async () => {
