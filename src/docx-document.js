@@ -302,6 +302,7 @@ class DocxDocument {
     this.tableCellHeadings = Boolean(properties.table && properties.table.cellHeadings);
     // The document editor's layout rules (image caps, exact px borders, cell boxes); stock output when off.
     this.browserLayout = Boolean(properties.browserLayout);
+    this.parserOptions = { browserLayout: this.browserLayout };
     // The fonts of the checklist checkboxes and of the symbol bullets (browserLayout only).
     this.symbolFont = {
       checkbox:
@@ -338,6 +339,7 @@ class DocxDocument {
         : defaultDocumentOptions.table.addSpacingAfter;
     this.heading = properties.heading || defaultDocumentOptions.heading;
     this.imageProcessing = properties.imageProcessing || defaultDocumentOptions.imageProcessing;
+    this.math = properties.math || {};
     this.lastNumberingId = 0;
     this.lastMediaId = 0;
     this.lastHeaderId = 0;

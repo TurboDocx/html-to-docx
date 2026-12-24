@@ -1,6 +1,13 @@
 import { buildImage } from './image';
 import { sanitizeSVGVNode, validateSVGString } from './svg-sanitizer';
 
+const escapeAttribute = (value) =>
+  String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+
 /**
  * Serializes a VNode to an SVG XML string
  * @param {Object} vNode - The VNode representing an SVG element
@@ -27,13 +34,7 @@ const serializeVNodeToSVG = (vNode, isRoot = false) => {
   // Add regular attributes
   Object.entries(attributes).forEach(([key, value]) => {
     if (value) {
-      // Escape quotes and special XML characters in attribute values
-      const escapedValue = String(value)
-        .replace(/&/g, '&amp;')
-        .replace(/"/g, '&quot;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;');
-      svg += ` ${key}="${escapedValue}"`;
+      svg += ` ${key}="${escapeAttribute(value)}"`;
     }
   });
 
@@ -42,7 +43,7 @@ const serializeVNodeToSVG = (vNode, isRoot = false) => {
     const styleString = Object.entries(style)
       .map(([key, value]) => `${key}:${value}`)
       .join(';');
-    svg += ` style="${styleString}"`;
+    svg += ` style="${escapeAttribute(styleString)}"`;
   }
 
   // Handle self-closing tags or tags with children
