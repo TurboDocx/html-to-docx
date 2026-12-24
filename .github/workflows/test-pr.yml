@@ -106,7 +106,7 @@ jobs:
       - name: Install LibreOffice and Ghostscript
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libreoffice-writer ghostscript
+          sudo apt-get install -y --no-install-recommends libreoffice-writer libreoffice-math ghostscript
           # The suites skip without them: fail here instead.
           soffice --version
           gs --version
