@@ -92,7 +92,12 @@ const withValidityFixes = (expected, actual) => {
 
 // Both renders as one comparable value: whether they threw alike, and the parts that differ.
 const compare = async (entry) => {
-  const expected = await render({ convert: baseline, entry, dropLateGrids: true });
+  const expected = await render({
+    convert: baseline,
+    // 1.23.3 dropped <tfoot>. A footer must look as it would have as one more <tbody>.
+    entry: { ...entry, html: entry.html.replaceAll(/(<\/?)tfoot\b/g, '$1tbody') },
+    dropLateGrids: true,
+  });
   const actual = await render({ convert: HTMLtoDOCX, entry });
   return {
     error:
