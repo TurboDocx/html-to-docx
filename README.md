@@ -1,7 +1,7 @@
 [![TurboDocx](./banner.png)](https://www.turbodocx.com)
 
-# @turbodocx/html-to-docx
-
+@turbodocx/html-to-docx
+====================
 [![NPM Version][npm-image]][npm-url]
 [![CodeQL](https://github.com/TurboDocx/html-to-docx/workflows/CodeQL/badge.svg)](https://github.com/TurboDocx/html-to-docx/actions/workflows/codeql.yml)
 [![GitHub Stars](https://img.shields.io/github/stars/turbodocx/html-to-docx?style=social)](https://github.com/turbodocx/html-to-docx)
@@ -19,17 +19,17 @@ Based on the original work and assisted by the original contributors of [private
 
 ## 🌐 Explore the TurboDocx Ecosystem
 
-| Package             | Links                                                                                                                                                                                                                                                                                                                | Description                                                                                                                    |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | --------------------- | --- |
-| API & SDK           | [![Website](https://img.shields.io/badge/Website-TurboDocx-8A2BE2)](https://www.turbodocx.com/products/api-and-sdk)                                                                                                                                                                                                  | Production-ready SDK for e-signature, document generation, template processing, and more                                       |
-| TurboSign           | [![Website](https://img.shields.io/badge/Website-TurboDocx-8A2BE2)](https://www.turbodocx.com/products/api-and-sdk)                                                                                                                                                                                                  | Digital signature API for seamless e-signature workflows                                                                       |
-| sdk                 | [![GitHub](https://img.shields.io/github/stars/turbodocx/sdk?style=social)](https://github.com/TurboDocx/sdk)                                                                                                                                                                                                        | Official TurboDocx SDK for seamless API integration                                                                            |
-| next-plugin-llms    | [![GitHub](https://img.shields.io/github/stars/turbodocx/next-plugin-llms?style=social)](https://github.com/TurboDocx/next-plugin-llms)                                                                                                                                                                              | Next.js plugin for automatic llms.txt generation                                                                               |
-| n8n-nodes-turbodocx | [![npm](https://img.shields.io/npm/v/@turbodocx/n8n-nodes-turbodocx?logo=npm&logoColor=white&label=npm)](https://www.npmjs.com/package/@turbodocx/n8n-nodes-turbodocx) [![GitHub](https://img.shields.io/github/stars/turbodocx/n8n-nodes-turbodocx?style=social)](https://github.com/turbodocx/n8n-nodes-turbodocx) | n8n community node for TurboDocx API & TurboSign                                                                               |
-| TurboQuote          | [![Website](https://img.shields.io/badge/Website-TurboDocx-8A2BE2)](https://www.turbodocx.com)                                                                                                                                                                                                                       | Sales quotes, proposals, and CPQ workflows with built-in e-signature                                                           |
-| <!--                | turbodocx                                                                                                                                                                                                                                                                                                            | [![npm](https://img.shields.io/npm/v/turbodocx?logo=npm&logoColor=white&label=npm)](https://www.npmjs.com/package/turbodocx)   | TurboDocx Node.js SDK | --> |
-| <!--                | turbodocx-python                                                                                                                                                                                                                                                                                                     | [![PyPI](https://img.shields.io/pypi/v/turbodocx?logo=python&logoColor=white&label=pypi)](https://pypi.org/project/turbodocx/) | TurboDocx Python SDK  | --> |
-| <!--                | turbodocx-ruby                                                                                                                                                                                                                                                                                                       | [![Gem](https://img.shields.io/gem/v/turbodocx?logo=ruby&logoColor=white&label=gem)](https://rubygems.org/gems/turbodocx)      | TurboDocx Ruby SDK    | --> |
+| Package | Links | Description |
+|---------|-------|-------------|
+| API & SDK | [![Website](https://img.shields.io/badge/Website-TurboDocx-8A2BE2)](https://www.turbodocx.com/products/api-and-sdk) | Production-ready SDK for e-signature, document generation, template processing, and more |
+| TurboSign | [![Website](https://img.shields.io/badge/Website-TurboDocx-8A2BE2)](https://www.turbodocx.com/products/api-and-sdk) | Digital signature API for seamless e-signature workflows |
+| sdk | [![GitHub](https://img.shields.io/github/stars/turbodocx/sdk?style=social)](https://github.com/TurboDocx/sdk) | Official TurboDocx SDK for seamless API integration |
+| next-plugin-llms | [![GitHub](https://img.shields.io/github/stars/turbodocx/next-plugin-llms?style=social)](https://github.com/TurboDocx/next-plugin-llms) | Next.js plugin for automatic llms.txt generation |
+| n8n-nodes-turbodocx | [![npm](https://img.shields.io/npm/v/@turbodocx/n8n-nodes-turbodocx?logo=npm&logoColor=white&label=npm)](https://www.npmjs.com/package/@turbodocx/n8n-nodes-turbodocx) [![GitHub](https://img.shields.io/github/stars/turbodocx/n8n-nodes-turbodocx?style=social)](https://github.com/turbodocx/n8n-nodes-turbodocx) | n8n community node for TurboDocx API & TurboSign |
+| TurboQuote | [![Website](https://img.shields.io/badge/Website-TurboDocx-8A2BE2)](https://www.turbodocx.com) | Sales quotes, proposals, and CPQ workflows with built-in e-signature |
+<!-- | turbodocx | [![npm](https://img.shields.io/npm/v/turbodocx?logo=npm&logoColor=white&label=npm)](https://www.npmjs.com/package/turbodocx) | TurboDocx Node.js SDK | -->
+<!-- | turbodocx-python | [![PyPI](https://img.shields.io/pypi/v/turbodocx?logo=python&logoColor=white&label=pypi)](https://pypi.org/project/turbodocx/) | TurboDocx Python SDK | -->
+<!-- | turbodocx-ruby | [![Gem](https://img.shields.io/gem/v/turbodocx?logo=ruby&logoColor=white&label=gem)](https://rubygems.org/gems/turbodocx) | TurboDocx Ruby SDK | -->
 
 ## Why @turbodocx/html-to-docx?
 
@@ -77,7 +77,7 @@ This package includes TypeScript typings. No additional installation is required
 ### TypeScript Example
 
 ```typescript
-import HtmlToDocx from '@turbodocx/html-to-docx';
+import HtmlToDocx from "@turbodocx/html-to-docx";
 
 const htmlString = `<!DOCTYPE html>
     <html lang="en">
@@ -98,27 +98,27 @@ async function basicExample() {
 
 // With header
 async function withHeader() {
-  const headerHtml = '<p>Document Header</p>';
+  const headerHtml = "<p>Document Header</p>";
   const docx = await HtmlToDocx(htmlString, headerHtml);
 }
 
 // With document options
 async function withOptions() {
   const docx = await HtmlToDocx(htmlString, null, {
-    orientation: 'landscape',
-    title: 'TypeScript Example',
-    creator: 'TurboDocx',
+    orientation: "landscape",
+    title: "TypeScript Example",
+    creator: "TurboDocx",
     table: {
       row: {
         cantSplit: true,
       },
       borderOptions: {
         size: 1,
-        color: '000000',
-      },
+        color: "000000"
+      }
     },
     pageNumber: true,
-    footer: true,
+    footer: true
   });
 }
 
@@ -127,39 +127,39 @@ async function withImageOptions() {
   const htmlWithImages = `<div>
     <img src="https://example.com/image.jpg" alt="Example">
   </div>`;
-
+  
   const docx = await HtmlToDocx(htmlWithImages, null, {
     imageProcessing: {
-      maxRetries: 3, // Retry failed image downloads up to 3 times
-      verboseLogging: true, // Enable detailed logging for debugging
+      maxRetries: 3,          // Retry failed image downloads up to 3 times
+      verboseLogging: true,   // Enable detailed logging for debugging
       downloadTimeout: 10000, // 10 second timeout per download attempt
-      maxImageSize: 5242880, // 5MB max image size
-    },
+      maxImageSize: 5242880   // 5MB max image size
+    }
   });
 }
 
 // With all parameters
 async function complete() {
-  const headerHtml = '<p>Document Header</p>';
-  const footerHtml = '<p>Page Footer</p>';
-
+  const headerHtml = "<p>Document Header</p>";
+  const footerHtml = "<p>Page Footer</p>";
+  
   const docx = await HtmlToDocx(
     htmlString,
     headerHtml,
     {
-      orientation: 'landscape',
+      orientation: "landscape",
       pageSize: {
         width: 12240,
-        height: 15840,
+        height: 15840
       },
       margins: {
         top: 1440,
         right: 1800,
         bottom: 1440,
-        left: 1800,
+        left: 1800
       },
-      title: 'Complete Example',
-      creator: 'TurboDocx',
+      title: "Complete Example",
+      creator: "TurboDocx",
     },
     footerHtml
   );
@@ -192,7 +192,6 @@ ts-node typescript-example.ts
 ```
 
 This will generate two DOCX files in the `example/typescript` directory:
-
 - `basic-example.docx` - A simple document with minimal configuration
 - `advanced-example.docx` - A document with headers, footers, and advanced formatting options
 
@@ -204,12 +203,12 @@ The library provides a standalone browser build that bundles all dependencies in
 
 When you run `npm run build`, four distribution files are generated:
 
-| File                               | Format    | Size    | Dependencies    | Use Case                                  |
-| ---------------------------------- | --------- | ------- | --------------- | ----------------------------------------- |
-| `dist/html-to-docx.esm.js`         | ES Module | ~1.6 MB | External        | Node.js ESM, server-side bundling         |
-| `dist/html-to-docx.umd.js`         | UMD       | ~1.6 MB | External        | Node.js `require`, AMD                    |
+| File | Format | Size | Dependencies | Use Case |
+|------|--------|------|--------------|----------|
+| `dist/html-to-docx.esm.js` | ES Module | ~1.6 MB | External | Node.js ESM, server-side bundling |
+| `dist/html-to-docx.umd.js` | UMD | ~1.6 MB | External | Node.js `require`, AMD |
 | `dist/html-to-docx.browser.esm.js` | ES Module | ~1.6 MB | **All bundled** | Browser bundlers (Next.js, Vite, webpack) |
-| `dist/html-to-docx.browser.js`     | IIFE      | ~1.6 MB | **All bundled** | Direct browser usage via `<script>`, CDN  |
+| `dist/html-to-docx.browser.js` | IIFE | ~1.6 MB | **All bundled** | Direct browser usage via `<script>`, CDN |
 
 The package `exports` map points each environment at the right file
 automatically, so consumers don't choose manually:
@@ -242,52 +241,52 @@ Include the standalone browser build directly in your HTML. Versions up to 1.24.
 ```html
 <!DOCTYPE html>
 <html>
-  <head>
-    <meta charset="utf-8" />
-    <title>HTML to DOCX Demo</title>
-  </head>
-  <body>
-    <!-- Include the standalone browser build -->
-    <script src="path/to/html-to-docx.browser.js"></script>
-
-    <script>
-      async function generateDocument() {
-        const htmlContent = `
+<head>
+  <meta charset="utf-8">
+  <title>HTML to DOCX Demo</title>
+</head>
+<body>
+  <!-- Include the standalone browser build -->
+  <script src="path/to/html-to-docx.browser.js"></script>
+  
+  <script>
+    async function generateDocument() {
+      const htmlContent = `
         <h1>Hello World</h1>
         <p>This is a <strong>test document</strong> generated in the browser.</p>
       `;
-
-        try {
-          const result = await HTMLToDOCX(htmlContent, null, {
-            title: 'My Document',
-            creator: 'Browser App',
+      
+      try {
+        const result = await HTMLToDOCX(htmlContent, null, {
+          title: 'My Document',
+          creator: 'Browser App'
+        });
+        
+        // Convert result to Blob for download
+        let blob;
+        if (result instanceof Blob) {
+          blob = result;
+        } else if (result instanceof ArrayBuffer || result instanceof Uint8Array) {
+          blob = new Blob([result], { 
+            type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' 
           });
-
-          // Convert result to Blob for download
-          let blob;
-          if (result instanceof Blob) {
-            blob = result;
-          } else if (result instanceof ArrayBuffer || result instanceof Uint8Array) {
-            blob = new Blob([result], {
-              type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-            });
-          }
-
-          // Trigger download
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement('a');
-          a.href = url;
-          a.download = 'document.docx';
-          a.click();
-          URL.revokeObjectURL(url);
-        } catch (error) {
-          console.error('Error generating DOCX:', error);
         }
+        
+        // Trigger download
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'document.docx';
+        a.click();
+        URL.revokeObjectURL(url);
+      } catch (error) {
+        console.error('Error generating DOCX:', error);
       }
-    </script>
-
-    <button onclick="generateDocument()">Generate DOCX</button>
-  </body>
+    }
+  </script>
+  
+  <button onclick="generateDocument()">Generate DOCX</button>
+</body>
 </html>
 ```
 
@@ -303,7 +302,6 @@ npm run test:browser
 Then open http://localhost:8080/tests/test_browser.html in your browser.
 
 The test page allows you to:
-
 - Edit HTML content in a textarea
 - Click "Generate DOCX" to create and download a Word document
 - See status messages for success or errors
@@ -326,7 +324,7 @@ You can also host the browser build on a CDN for easy inclusion:
 ## Usage
 
 ```js
-await HTMLtoDOCX(htmlString, headerHTMLString, documentOptions, footerHTMLString);
+await HTMLtoDOCX(htmlString, headerHTMLString, documentOptions, footerHTMLString)
 ```
 
 Full examples can be found under `example/`, including a complete
@@ -443,7 +441,7 @@ By default the converter writes what 1.23.3 wrote. Pass `browserLayout: true` to
 - text styles (`color`, `font-*`, `line-height`, `text-align`, `text-shadow`, `text-transform`) set on a container such as `<div>`, `<section>` or `<table>` are inherited by its content;
 - `decimal-leading-zero`, `data-suffix`, `data-numbering="outline"`, `data-bullet`, Arial bullets for `disc` / `circle` / `square`, and checklists (`<ul data-checklist="true">`);
 - a CSS `font-family` also sets the font of Chinese, Japanese and Korean text (without it that text keeps the document font);
-- a link's own `style`, on its text: `text-decoration: none` (no underline), `color`, `background-color`, `font-weight`, `font-style` and a `font-size` in `pt` or `px`. In a line of text, any other value, such as `inherit`, an `em` size or one with `!important`, changes nothing. Neither does the whole style of a link with a light color but no background to read it on, so that its text stays visible;
+- a link's own `style`, on its text: `text-decoration: none` (no underline), `color`, `background-color`, `font-weight`, `font-style` and a `font-size` in `pt` or `px`. In a line of text, any other value, such as `inherit`, an `em` size or one with `!important`, changes nothing. A link with a light color and no dark background that is written too also stays as it was, so that its text can be read;
 - `data-shape` and `data-field` markers;
 - each paragraph's mark carrying its own run properties, so a line is as tall in Word as in the browser.
 
@@ -461,36 +459,30 @@ With `browserLayout: true`:
 - The `alt` text is also written on the drawing, so it shows in Word's Alt Text pane.
 
 ```html
-<table data-wrap="right" data-wrap-gap="16" style="table-layout: fixed">
-  …
-</table>
+<table data-wrap="right" data-wrap-gap="16" style="table-layout: fixed">…</table>
 <img src="logo.png" data-wrap="left" data-border-width="2" data-border-color="#1f4e79" />
 ```
 
 ## Notes
 
 Page breaks can be added using CSS `page-break-before: always` or `page-break-after` on any block element (`<p>`, `<h1>`–`<h6>`, `<div>`, etc.):
-
 ```html
 <p style="page-break-before: always;">This paragraph starts on a new page</p>
 <p style="page-break-after: always;">A page break follows this paragraph</p>
 <div style="page-break-before: always;"><p>Content on new page</p></div>
 ```
-
 `page-break-before` only triggers on the value `always`. `page-break-after` triggers on any value for backward compatibility.
 The legacy `<div class="page-break"></div>` pattern is still supported for backward compatibility (contents inside are ignored).
 
-CSS list-style-type for `<ol>` element are now supported. Just do something like this in the HTML:
 
+CSS list-style-type for `<ol>` element are now supported. Just do something like this in the HTML:
 ```
   <ol style="list-style-type:lower-alpha;">
     <li>List item</li>
     ...
   </ol>
 ```
-
 List of supported list-style-types (`decimal-leading-zero` needs `browserLayout: true`; without it that list is numbered with the default style):
-
 - upper-alpha, will result in `A. List item`
 - lower-alpha, will result in `a. List item`
 - upper-roman, will result in `I. List item`
@@ -508,11 +500,9 @@ Also you could add attribute `data-start="n"` to start the numbering from the n-
 `<ol data-start="2">` will start the numbering from ( B. b. II. ii. 2. )
 
 With `browserLayout: true`, multilevel outline numbering (`1.`, `1.1.`, `1.1.1.`) is available with `data-numbering="outline"`. Nested `<ol>`s that also declare `data-numbering="outline"` (or declare no numbering of their own) continue the same outline, so items under `2.` are numbered `2.1.`, `2.2.`:
-
 ```html
 <ol data-numbering="outline">
-  <li>
-    Scope
+  <li>Scope
     <ol data-numbering="outline">
       <li>In scope</li>
       <li>Out of scope</li>
@@ -524,20 +514,15 @@ With `browserLayout: true`, multilevel outline numbering (`1.`, `1.1.`, `1.1.1.`
 With `browserLayout: true`, `list-style-type` on `<ul>` selects the bullet for every level of that list: `disc` (•), `circle` (◦) or `square` (▪). These are Unicode glyphs in Arial, so they render without the Symbol or Wingdings fonts. A `<ul>` without a `list-style-type` keeps the default Symbol-font bullet. Nested lists use the `list-style-type` they declare.
 
 With `browserLayout: true`, `data-bullet` on `<ul>` names the bullet glyph itself, and wins over `list-style-type`: `<ul data-bullet="❖">`. It must be a single character. ● ○ ■ and the three keyword glyphs are drawn in Arial; any other glyph (❖ ➢ ➔ ❏ ◆ ★ …) in DejaVu Sans by default, which covers the Dingbats and Miscellaneous Symbols blocks. The `symbolFont.glyph` option names another font. Give each nested `<ul>` its own `data-bullet` for a glyph per level:
-
 ```html
 <ul data-bullet="❖">
-  <li>
-    Level one
-    <ul data-bullet="➢">
-      <li>Level two</li>
-    </ul>
+  <li>Level one
+    <ul data-bullet="➢"><li>Level two</li></ul>
   </li>
 </ul>
 ```
 
 With `browserLayout: true`, checklists are written as a `<ul data-checklist="true">`. Each item starts with a checkbox (☐, or ☑ when `data-checked="true"`) in the "Segoe UI Symbol" font (the `symbolFont.checkbox` option names another) instead of a bullet, and is indented like a list item. The text of a checked item is struck through when it also has `data-strike="true"`:
-
 ```html
 <ul data-checklist="true">
   <li data-checked="true" data-strike="true">Send the proposal</li>
@@ -548,7 +533,6 @@ With `browserLayout: true`, checklists are written as a `<ul data-checklist="tru
 ### Paragraph spacing, line height and borders
 
 With `browserLayout: true`, on paragraph-level elements (`<p>`, `<h1>`–`<h6>`, `<li>`):
-
 - `margin-top` and `margin-bottom` set the space before and after the paragraph (px, pt, cm or in). A `margin-top` on a `<ul>`/`<ol>` is not applied to each of its items.
 - `line-height` without a unit (or in %) is a multiple of a single line. In px, pt, cm or in it is a minimum line height (`1px` = 15 twips, `1pt` = 20 twips).
 - A multiple is written as `w:line` in 240ths of a line with `w:lineRule="auto"`, so it stays the same multiple at every font size — `line-height: 1.5` (or `150%`) is `w:line="360"` whether the text is 8px or 30px, while an absolute value such as `20px` becomes `w:lineRule="atLeast"`.
@@ -565,7 +549,7 @@ With `browserLayout: true`, on paragraph-level elements (`<p>`, `<h1>`–`<h6>`,
 An `<hr>` becomes an empty paragraph with a border: a gray line of 1px, as in a browser. Its `border` (or `border-top` / `border-bottom`), `color`, `margin` and page breaks are read, and so are `height` with a `background-color` for a solid bar. The line always spans the text width: `width` is not read. Without `browserLayout`, an `<hr>` draws nothing.
 
 ```html
-<hr style="border: 0; border-top: 2px dashed #1f4e79; margin: 20px 0" />
+<hr style="border: 0; border-top: 2px dashed #1f4e79; margin: 20px 0">
 ```
 
 ### Text
@@ -595,9 +579,7 @@ With `browserLayout: true`, `padding` and `padding-top` / `padding-right` / `pad
 With `browserLayout: true`, `margin-left` on a `<table>` becomes `<w:tblInd>`, the distance from the text margin to the table's leading edge:
 
 ```html
-<table style="margin-left: 36px">
-  …
-</table>
+<table style="margin-left: 36px">…</table>
 ```
 
 - Lengths are `px`, `pt`, `cm`, `in` or a bare `0`. Negative values, percentages and `auto` are ignored, because Word stores this as an absolute non-negative distance.
@@ -606,9 +588,7 @@ With `browserLayout: true`, `margin-left` on a `<table>` becomes `<w:tblInd>`, t
 Every top-level table is normally followed by an empty paragraph, so that two adjacent tables do not merge into one in Word. With `browserLayout: true`, a table that should sit flush against what follows can turn that off for itself:
 
 ```html
-<table data-no-spacing-after="true">
-  …
-</table>
+<table data-no-spacing-after="true">…</table>
 ```
 
 Any value other than `"false"` suppresses it. The document-wide `table.addSpacingAfter` option is unaffected: this only ever removes the paragraph, never adds one.
@@ -618,9 +598,7 @@ Any value other than `"false"` suppresses it. The document-wide `table.addSpacin
 With `browserLayout: true`, an inline `<span data-field="page">` or `<span data-field="numpages">` becomes a real Word field — the current page number, or the page count — rather than literal text. It works anywhere a run can go: body, header, footer or table cell.
 
 ```html
-<p style="text-align: right">
-  Page <span data-field="page">1</span> of <span data-field="numpages">1</span>
-</p>
+<p style="text-align: right">Page <span data-field="page">1</span> of <span data-field="numpages">1</span></p>
 ```
 
 - The element's own text is kept as the field's cached result, which is what a reader sees until the fields are updated (Word does this on print and on <kbd>Ctrl</kbd>+<kbd>A</kbd>, <kbd>F9</kbd>). An empty marker caches `1`.
@@ -633,35 +611,20 @@ With `browserLayout: true`, an inline `<span data-field="page">` or `<span data-
 With `browserLayout: true`, an empty inline marker draws a shape at a fixed spot on the page, behind the text. This is for page furniture — header bands, rules, colour blocks — that has no place in the text flow.
 
 ```html
-<span
-  data-shape="rect"
-  data-left="0"
-  data-top="0"
-  data-width="816"
-  data-height="96"
-  data-fill="#EEF2FF"
-></span>
-<span
-  data-shape="line"
-  data-left="96"
-  data-top="95"
-  data-width="624"
-  data-stroke="#DEE2E6"
-  data-stroke-width="2"
-  data-stroke-style="dashed"
-></span>
+<span data-shape="rect" data-left="0" data-top="0" data-width="816" data-height="96" data-fill="#EEF2FF"></span>
+<span data-shape="line" data-left="96" data-top="95" data-width="624" data-stroke="#DEE2E6" data-stroke-width="2" data-stroke-style="dashed"></span>
 ```
 
-| Attribute               | Applies to | Meaning                                                                                                                                |
-| ----------------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `data-shape`            | both       | `rect` or `line`                                                                                                                       |
-| `data-left`, `data-top` | both       | position of the top-left corner, in CSS px from the top-left corner of the **page**. For a line, `data-top` is the centre of the rule. |
-| `data-width`            | both       | width in px                                                                                                                            |
-| `data-height`           | rect       | height in px                                                                                                                           |
-| `data-fill`             | rect       | fill colour, `#RGB` or `#RRGGBB`                                                                                                       |
-| `data-stroke`           | line       | line colour, `#RGB` or `#RRGGBB`                                                                                                       |
-| `data-stroke-width`     | line       | line thickness in px, default `1`                                                                                                      |
-| `data-stroke-style`     | line       | `solid` (default), `dashed` or `dotted`                                                                                                |
+| Attribute | Applies to | Meaning |
+| --- | --- | --- |
+| `data-shape` | both | `rect` or `line` |
+| `data-left`, `data-top` | both | position of the top-left corner, in CSS px from the top-left corner of the **page**. For a line, `data-top` is the centre of the rule. |
+| `data-width` | both | width in px |
+| `data-height` | rect | height in px |
+| `data-fill` | rect | fill colour, `#RGB` or `#RRGGBB` |
+| `data-stroke` | line | line colour, `#RGB` or `#RRGGBB` |
+| `data-stroke-width` | line | line thickness in px, default `1` |
+| `data-stroke-style` | line | `solid` (default), `dashed` or `dotted` |
 
 - The marker produces no text and adds no height to its paragraph: the shape is anchored to the page, wraps nothing and paints behind the text. Put it inside a paragraph that already exists rather than giving it one of its own.
 - Markers paint in source order, so a later one covers an earlier one.
@@ -678,22 +641,18 @@ The library provides comprehensive SVG image support with two strategies to fit 
 The library supports SVG images with [`sharp`](https://sharp.pixelplumbing.com/) as an optional peer dependency for high-quality SVG→PNG conversion.
 
 **Basic Installation** (Lightweight):
-
 ```bash
 npm install @turbodocx/html-to-docx
 ```
-
 - **Package size**: ~2.8MB (sharp not included)
 - **Compatibility**: SVGs embedded natively - requires Office 2019+ or Microsoft 365
 - **Best for**: Modern-only environments or size-constrained deployments (Lambda, Edge)
 - **Auto-fallback**: Library automatically uses native SVG mode when sharp is unavailable
 
 **Full Installation** (Maximum Compatibility - Recommended):
-
 ```bash
 npm install @turbodocx/html-to-docx sharp
 ```
-
 - **Base package**: ~2.8MB
 - **With sharp**: Additional ~34MB (platform-specific native binaries)
 - **Compatibility**: Converts SVGs to PNG - works with all Word versions (2007+)
@@ -703,10 +662,10 @@ npm install @turbodocx/html-to-docx sharp
 
 Sharp is a native Node.js module that provides the best SVG to PNG conversion quality, but adds ~34MB of platform-specific native binaries to your `node_modules`. We've made it an optional peer dependency so you can choose:
 
-| Configuration                | Install Command                             | Size                  | SVG Handling   | Word Compatibility   | Use Case                                   |
-| ---------------------------- | ------------------------------------------- | --------------------- | -------------- | -------------------- | ------------------------------------------ |
-| **Without sharp** (default)  | `npm install @turbodocx/html-to-docx`       | 2.8MB                 | Native SVG     | Office 2019+ only    | Modern environments, Lambda/edge functions |
-| **With sharp** (recommended) | `npm install @turbodocx/html-to-docx sharp` | 2.8MB + 34MB binaries | PNG conversion | All versions (2007+) | Production apps, broad compatibility       |
+| Configuration | Install Command | Size | SVG Handling | Word Compatibility | Use Case |
+|--------------|-----------------|------|--------------|-------------------|----------|
+| **Without sharp** (default) | `npm install @turbodocx/html-to-docx` | 2.8MB | Native SVG | Office 2019+ only | Modern environments, Lambda/edge functions |
+| **With sharp** (recommended) | `npm install @turbodocx/html-to-docx sharp` | 2.8MB + 34MB binaries | PNG conversion | All versions (2007+) | Production apps, broad compatibility |
 
 The library **gracefully handles both scenarios** - if sharp is unavailable, SVGs are automatically embedded in native format.
 
@@ -727,13 +686,12 @@ const docx = await HTMLtoDOCX(htmlWithSVG);
 // Or explicitly set to convert
 const docx = await HTMLtoDOCX(htmlWithSVG, null, {
   imageProcessing: {
-    svgHandling: 'convert', // Converts SVG to PNG (default)
-  },
+    svgHandling: 'convert'  // Converts SVG to PNG (default)
+  }
 });
 ```
 
 **Benefits:**
-
 - ✅ Works with all Word versions (2007+)
 - ✅ Compatible with Word Online, Google Docs, LibreOffice
 - ✅ No compatibility warnings or errors
@@ -751,19 +709,17 @@ const htmlWithSVG = `
 
 const docx = await HTMLtoDOCX(htmlWithSVG, null, {
   imageProcessing: {
-    svgHandling: 'native', // Embed SVG natively (Office 2019+)
-  },
+    svgHandling: 'native'  // Embed SVG natively (Office 2019+)
+  }
 });
 ```
 
 **Benefits:**
-
 - ✅ Perfect vector quality at any zoom level
 - ✅ Smaller file sizes for complex graphics
 - ✅ Editable in modern Office applications
 
 **Requirements:**
-
 - Microsoft Office 2019 or later
 - Microsoft 365
 - Word for Mac 2019+
@@ -778,10 +734,10 @@ If `sharp` is not installed (e.g., using `--no-optional`), the library automatic
 // Even with svgHandling: 'convert', if sharp unavailable → uses native SVG
 const docx = await HTMLtoDOCX(htmlWithSVG, null, {
   imageProcessing: {
-    svgHandling: 'convert', // Tries to convert, falls back to native
-    suppressSharpWarning: false, // Set to true to suppress warning when sharp is missing
-    verboseLogging: true, // Shows: "Sharp not available, using native SVG"
-  },
+    svgHandling: 'convert',         // Tries to convert, falls back to native
+    suppressSharpWarning: false,    // Set to true to suppress warning when sharp is missing
+    verboseLogging: true            // Shows: "Sharp not available, using native SVG"
+  }
 });
 ```
 
@@ -811,9 +767,9 @@ const htmlString = `
 `;
 
 const docx = await HTMLtoDOCX(htmlString, null, {
-  direction: 'rtl', // Enable RTL text direction
-  lang: 'ar-SA', // Arabic locale (or 'he-IL' for Hebrew)
-  font: 'Arial', // Use a font that supports RTL characters
+  direction: 'rtl',        // Enable RTL text direction
+  lang: 'ar-SA',          // Arabic locale (or 'he-IL' for Hebrew)
+  font: 'Arial',          // Use a font that supports RTL characters
 });
 ```
 
@@ -877,8 +833,7 @@ Please make sure to branch new branches off of develop for contribution.
 Before you open a pull request, run `npm run lint:ci` and `npm run prettier:check`; CI runs both, and `npm run lint` checks staged files on commit. Linting is [Oxlint](https://oxc.rs/docs/guide/usage/linter) with every rule category on, configured in `.oxlintrc.json`. Code that predates a rule is counted per rule and file in `.oxlint-baseline-counts.json` (and listed in `.prettier-baseline` for formatting), and new code gets every rule: the checks fail when a count goes up or a new file is unformatted. After you fix old violations or format a listed file, run `npm run lint:baseline` to lock that in; it refuses to grow the lists, and a file renamed with `git mv` keeps its allowance. A pull request that turns a rule on or off, or changes the lint scripts, needs the `lint-baseline-growth` label.
 
 ## Support
-
-**Proudly Sponsored by TurboDocx**
+**Proudly Sponsored by TurboDocx** 
 [!["Proudly Sponsored by TurboDocx"](https://image.typedream.com/cdn-cgi/image/width=1920,format=auto,fit=scale-down,quality=100/https://api.typedream.com/v0/document/public/de39171b-a5c9-49c5-bd9c-c2dfd5d632a2/2PZxyx12UwC5HrIA3p6lo16fCms_Group_16_1_.png)](https://www.TurboDocx.com)
 
 ## License
@@ -887,23 +842,23 @@ MIT
 
 [npm-image]: https://img.shields.io/npm/v/@turbodocx/html-to-docx.svg
 [npm-url]: https://npmjs.org/package/@turbodocx/html-to-docx
-[html-docx-js]: https://github.com/evidenceprime/html-docx-js 'html-docx-js'
-[altchunks]: https://docs.microsoft.com/en-us/dotnet/api/documentformat.openxml.wordprocessing.altchunk?view=openxml-2.8.1 'altchunks'
-[libtidy]: https://github.com/jure/node-libtidy 'libtidy'
-[String]: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Data_structures#String_type 'String'
-[Object]: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Object 'Object'
-[Number]: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Data_structures#Number_type 'Number'
-[TWIP]: https://en.wikipedia.org/wiki/Twip 'TWIP'
-[Array]: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array 'Array'
-[Date]: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Date 'Date'
-[Boolean]: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Data_structures#Boolean_type 'Boolean'
-[Promise]: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise 'Promise'
-[Buffer]: https://nodejs.org/api/buffer.html#buffer_buffer 'Buffer'
-[Blob]: https://developer.mozilla.org/en-US/docs/Web/API/Blob 'Blob'
-[pixel]: https://en.wikipedia.org/wiki/Pixel#:~:text=Pixels%2C%20abbreviated%20as%20%22px%22,what%20screen%20resolution%20views%20it. 'pixel'
-[cm]: https://en.wikipedia.org/wiki/Centimetre 'cm'
-[inch]: https://en.wikipedia.org/wiki/Inch 'inch'
-[pt]: https://en.wikipedia.org/wiki/Point_(typography) 'pt'
+[html-docx-js]: https://github.com/evidenceprime/html-docx-js "html-docx-js"
+[altchunks]: https://docs.microsoft.com/en-us/dotnet/api/documentformat.openxml.wordprocessing.altchunk?view=openxml-2.8.1 "altchunks"
+[libtidy]: https://github.com/jure/node-libtidy "libtidy"
+[String]: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Data_structures#String_type "String"
+[Object]: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Object "Object"
+[Number]: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Data_structures#Number_type "Number"
+[TWIP]: https://en.wikipedia.org/wiki/Twip "TWIP"
+[Array]: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array "Array"
+[Date]: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Date "Date"
+[Boolean]: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Data_structures#Boolean_type "Boolean"
+[Promise]: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise "Promise"
+[Buffer]: https://nodejs.org/api/buffer.html#buffer_buffer "Buffer"
+[Blob]: https://developer.mozilla.org/en-US/docs/Web/API/Blob "Blob"
+[pixel]: https://en.wikipedia.org/wiki/Pixel#:~:text=Pixels%2C%20abbreviated%20as%20%22px%22,what%20screen%20resolution%20views%20it. "pixel"
+[cm]: https://en.wikipedia.org/wiki/Centimetre "cm"
+[inch]: https://en.wikipedia.org/wiki/Inch "inch"
+[pt]: https://en.wikipedia.org/wiki/Point_(typography) "pt"
 
 ## Contributors
 
