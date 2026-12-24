@@ -20,9 +20,12 @@ const staleDifferences = async () => {
     })
   );
   return intendedDifferences.flatMap((difference) => {
-    const { reason, cases } = difference;
+    const { reason, cases, part } = difference;
     const names = uses.filter(({ used }) => used.includes(difference)).map(({ name }) => name);
-    if (names.length === 0) return [`Delete the entry "${reason}" from ${FILE}`];
+    if (names.length === 0) {
+      // Entries may share a reason: the part and the cases tell them apart.
+      return [`Delete the entry "${reason}" for ${part} of ${cases} from ${FILE}`];
+    }
     if (cases instanceof RegExp) return [];
     return cases
       .filter((name) => !names.includes(name))
