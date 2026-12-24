@@ -1,18 +1,44 @@
 /* eslint-disable no-useless-escape */
 import JSZip from 'jszip';
 import { minify } from 'html-minifier-terser';
+import { nanoid } from 'nanoid';
 
 import createDocumentOptionsAndMergeWithDefaults from './src/utils/options-utils';
 import addFilesToContainer from './src/html-to-docx';
+import { hasMathConverter } from './src/utils/math';
 
-const minifyHTMLString = async (htmlString) => {
+// html-minifier-terser does not understand MathML: it drops the closing slash of
+// self-closing elements such as <mspace/> (which then swallow their siblings) and trims
+// meaningful whitespace after an inline element that ends with an equation.
+// Equations to convert are set aside while minifying and put back untouched afterwards.
+// Comments are matched too, so that a <math> inside one is not taken for an equation. An
+// unclosed comment or <math> matches to the end of the input, which keeps the scan linear.
+const COMMENT_OR_MATH_REGEX = /<!--[\s\S]*?(?:-->|$)|<math(?=[\s>/])[\s\S]*?(?:(<\/math\s*>)|$)/gi;
+
+const minifyHTMLString = async ({ htmlString, keepMath }) => {
   try {
     if (typeof htmlString === 'string' || htmlString instanceof String) {
-      const minifiedHTMLString = await minify(htmlString, {
+      const mathFragments = [];
+      // Random, so that no markup in the input can pass for a placeholder.
+      const placeholderId = nanoid();
+      const protectedHTMLString = String(htmlString).replaceAll(
+        COMMENT_OR_MATH_REGEX,
+        (match, closingMathTag) => {
+          if (!keepMath || !closingMathTag) return match;
+          mathFragments.push(match);
+          return `<span data-math="${placeholderId}:${mathFragments.length - 1}"></span>`;
+        }
+      );
+
+      const minifiedHTMLString = await minify(protectedHTMLString, {
         collapseWhitespace: true,
         removeComments: true,
       });
-      return minifiedHTMLString;
+
+      return minifiedHTMLString.replaceAll(
+        new RegExp(`<span data-math="${placeholderId}:(\\d+)"></span>`, 'g'),
+        (match, index) => mathFragments[Number(index)]
+      );
     }
 
     throw new Error('invalid html string');
@@ -30,18 +56,19 @@ async function generateContainer(
   const zip = new JSZip();
 
   const normalizedDocumentOptions = createDocumentOptionsAndMergeWithDefaults(documentOptions);
+  const keepMath = hasMathConverter(normalizedDocumentOptions.math);
 
   let contentHTML = htmlString;
   let headerHTML = headerHTMLString;
   let footerHTML = footerHTMLString;
   if (htmlString && !normalizedDocumentOptions['preprocessing']['skipHTMLMinify']) {
-    contentHTML = await minifyHTMLString(contentHTML);
+    contentHTML = await minifyHTMLString({ htmlString: contentHTML, keepMath });
   }
   if (headerHTMLString && !normalizedDocumentOptions['preprocessing']['skipHTMLMinify']) {
-    headerHTML = await minifyHTMLString(headerHTML);
+    headerHTML = await minifyHTMLString({ htmlString: headerHTML, keepMath });
   }
   if (footerHTMLString && !normalizedDocumentOptions['preprocessing']['skipHTMLMinify']) {
-    footerHTML = await minifyHTMLString(footerHTML);
+    footerHTML = await minifyHTMLString({ htmlString: footerHTML, keepMath });
   }
 
   // The bands that are not the document's own (page 1's, a section's) are HTML
@@ -54,7 +81,7 @@ async function generateContainer(
         ['headerHTML', 'footerHTML']
           .filter((key) => bands[key])
           .map(async (key) => {
-            minified[key] = await minifyHTMLString(bands[key]);
+            minified[key] = await minifyHTMLString({ htmlString: bands[key], keepMath });
           })
       );
       return minified;
