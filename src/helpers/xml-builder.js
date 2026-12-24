@@ -1360,6 +1360,9 @@ const buildFormatting = (htmlTag, options) => {
     case 'ins':
     case 'u':
       return buildUnderline();
+    case 'noUnderline': {
+      return buildUnderline('none');
+    }
     case 'strike':
     case 'del':
     case 's':
@@ -1421,6 +1424,7 @@ const RPR_ATTRIBUTE_ORDER = [
   'ins', //                → <w:u>         (slot 27)
   'u', //                  → <w:u>         (slot 27)
   'textDecoration', //     → <w:u>/<w:strike> — placed at u (slot 27)
+  'noUnderline', //        → <w:u>         (slot 27), after the strike of textDecoration
   'backgroundColor', //    → <w:shd>       (slot 30)
   'sub', //                → <w:vertAlign> (slot 32)
   'sup', //                → <w:vertAlign> (slot 32)
@@ -1544,6 +1548,15 @@ const buildRunProperties = (attributes) => {
     );
     orderedKeys.forEach((key) => {
       const options = {};
+      // A run has one <w:u>: an underline of its own wins over a link's "no underline".
+      if (
+        key === 'noUnderline' &&
+        (!attributes.noUnderline ||
+          attributes.u ||
+          (attributes.textDecoration && attributes.textDecoration.line !== 'line-through'))
+      ) {
+        return;
+      }
       if (key === 'color' || key === 'backgroundColor' || key === 'highlightColor') {
         options.color = attributes[key];
       }
@@ -1973,6 +1986,11 @@ const buildRun = async (vNode, attributes, docxDocumentInstance) => {
             case 'u':
               tempAttributes.u = true;
               break;
+            case 'ins': {
+              // An <ins> is not underlined here, so in a link it keeps the link's underline.
+              tempAttributes.noUnderline = false;
+              break;
+            }
             case 'sub':
               tempAttributes.sub = true;
               break;
@@ -2260,6 +2278,67 @@ const buildRunOrRuns = async (vNode, attributes, docxDocumentInstance) => {
   }
 };
 
+const linkColorRegex = /^(?:#[0-9a-f]{3}|#[0-9a-f]{6}|[a-z]+|(?:rgb|hsl)\([\d\s.,%]*\))$/i;
+const isLinkColor = (value) =>
+  linkColorRegex.test(value) && isColorCode(value) && /^[0-9a-f]{6}$/i.test(fixupColorCode(value));
+// The values of a link's own style that mean the same wherever the link is.
+const linkStyleValues = {
+  color: isLinkColor,
+  background: isLinkColor,
+  'background-color': isLinkColor,
+  'font-size': (value) => /^[1-9]\d{0,2}(?:\.\d{1,4})?(?:pt|px)$/i.test(value),
+  'font-style': (value) => /^(?:italic|oblique|normal)$/i.test(value),
+  'font-weight': (value) => /^(?:bold|bolder|normal|lighter|[1-9]\d{2})$/i.test(value),
+};
+const isLightColor = (hexColor) => {
+  const [red, green, blue] = hexColor.match(/../g).map((channel) => Number.parseInt(channel, 16));
+  return 0.299 * red + 0.587 * green + 0.114 * blue > 186;
+};
+const linkDecorationKeys = new Set(['text-decoration', 'text-decoration-line']);
+
+// browserLayout: the attributes of a link's text, with what the link's own style asks for. A value
+// that is not read outright (inherit, !important, em, a shorthand) leaves the link as it was.
+// shortcut: a relative size and a line other than `none` are not read, add them when asked for.
+const linkAttributes = ({ vNode, attributes, docxDocumentInstance }) => {
+  const style = vNode.properties && vNode.properties.style;
+  if (!docxDocumentInstance.browserLayout || !style) return attributes;
+
+  const understood = Object.fromEntries(
+    Object.entries(style).filter(
+      ([key, value]) =>
+        Object.hasOwn(linkStyleValues, key) &&
+        typeof value === 'string' &&
+        linkStyleValues[key](value)
+    )
+  );
+  // A link's color and background are chosen for each other: one without the other can hide the text.
+  if (style.color && !understood.color) {
+    delete understood.background;
+    delete understood['background-color'];
+  }
+  if (
+    understood.color &&
+    !understood.background &&
+    !understood['background-color'] &&
+    isLightColor(fixupColorCode(understood.color)) &&
+    isLightColor(attributes.backgroundColor || 'ffffff')
+  ) {
+    return attributes;
+  }
+  // The Hyperlink style underlines, so `none` has to be said on the run. The later declaration wins.
+  const [, decoration] =
+    Object.entries(style).findLast(([key]) => linkDecorationKeys.has(key)) || [];
+
+  return {
+    ...modifiedStyleAttributesBuilder(
+      docxDocumentInstance,
+      new VNode('a', { style: understood }),
+      attributes
+    ),
+    ...(/^none$/i.test(decoration) && { noUnderline: true }),
+  };
+};
+
 const buildRunOrHyperLink = async (vNode, attributes, docxDocumentInstance) => {
   if (isVNode(vNode) && vNode.tagName === 'a') {
     const relationshipId = docxDocumentInstance.createDocumentRelationships(
@@ -2270,14 +2349,15 @@ const buildRunOrHyperLink = async (vNode, attributes, docxDocumentInstance) => {
     const hyperlinkFragment = fragment({ namespaceAlias: { w: namespaces.w, r: namespaces.r } })
       .ele('@w', 'hyperlink')
       .att('@r', 'id', `rId${relationshipId}`);
+    const textAttributes = linkAttributes({ vNode, attributes, docxDocumentInstance });
 
     if (vNode.children) {
       for (let idx = 0; idx < vNode.children.length; idx++) {
         const childVNode = vNode.children[idx];
         const modifiedAttributes =
           isVNode(childVNode) && childVNode.tagName === 'img'
-            ? { ...attributes, type: 'picture', description: childVNode.properties.alt }
-            : { ...attributes };
+            ? { ...textAttributes, type: 'picture', description: childVNode.properties.alt }
+            : { ...textAttributes };
         modifiedAttributes.hyperlink = true;
 
         const runFragments = await buildRunOrRuns(
