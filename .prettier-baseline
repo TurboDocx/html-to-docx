@@ -11,7 +11,6 @@ example/example-alignments.js
 example/example-svg.js
 scripts/diff-docx.js
 scripts/postinstall.js
-src/utils/xml-escape.js
 tests/alignment.test.js
 tests/html-parser.test.js
 tests/htmlparser2-compatibility.test.js
