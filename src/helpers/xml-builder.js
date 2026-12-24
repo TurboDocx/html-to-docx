@@ -1382,8 +1382,12 @@ const buildRunProperties = (attributes) => {
     );
     orderedKeys.forEach((key) => {
       const options = {};
-      // A <u> underlines its text even where a link's own underline is switched off.
-      if (key === 'textDecoration' && attributes.u && attributes[key].line === 'none') {
+      // "none" is only for a link, whose style underlines it, and not where a <u> does so again.
+      if (
+        key === 'textDecoration' &&
+        attributes[key].line === 'none' &&
+        (attributes.u || !attributes.hyperlink)
+      ) {
         return;
       }
       if (key === 'color' || key === 'backgroundColor' || key === 'highlightColor') {
