@@ -908,6 +908,13 @@ async function findXMLEquivalent(docxDocumentInstance, vNode, xmlFragment, image
       const linebreakFragment = await xmlBuilder.buildParagraph(null, {});
       xmlFragment.import(linebreakFragment);
       return;
+    case 'hr': {
+      // Without browserLayout an <hr> draws nothing, as in 1.23.3.
+      if (docxDocumentInstance.browserLayout) {
+        xmlFragment.import(await xmlBuilder.buildParagraph(vNode, {}, docxDocumentInstance));
+      }
+      return;
+    }
     case 'head':
       return;
   }
