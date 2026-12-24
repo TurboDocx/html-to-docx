@@ -31,7 +31,7 @@ npm run test:all                          # what CI runs: all of it, then the ex
 - **A new option, attribute or element**: a probe in `fixtures/production-guard/probes.js` (the next
   release has to keep it), and tests of its output in a suite named after it.
 - **A bug fix**: a test that fails without the fix, in the suite for that feature.
-- **A CSS length, colour or page size**: `lengths.test.js` or `document-options.test.js`.
+- **A CSS length, colour or page size**: `lengths.test.js` or `page-options.test.js`.
 - **What an element, list, figure or cell becomes**: `content.test.js`.
 - **A picture, a download or an inline SVG**: `images.test.js` or `inline-svg.test.js`.
 - **Table borders**: `table-border-matrix.test.js` crosses every property, side, place and layout.

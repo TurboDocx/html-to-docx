@@ -176,12 +176,17 @@ const transformText = (text, transformation, { browserLayout = false } = {}) => 
   }
 };
 
-const buildRunFontFragment = (fontName = defaultFont) =>
-  fragment({ namespaceAlias: { w: namespaces.w } })
+const buildRunFontFragment = (fontName = defaultFont, { eastAsia = false } = {}) => {
+  const runFontFragment = fragment({ namespaceAlias: { w: namespaces.w } })
     .ele('@w', 'rFonts')
     .att('@w', 'ascii', fontName)
-    .att('@w', 'hAnsi', fontName)
-    .up();
+    .att('@w', 'hAnsi', fontName);
+  if (eastAsia) {
+    // Word picks the font for CJK characters from w:eastAsia, not w:ascii/w:hAnsi.
+    runFontFragment.att('@w', 'eastAsia', fontName);
+  }
+  return runFontFragment.up();
+};
 
 const buildRunStyleFragment = (type = 'Hyperlink') =>
   fragment({ namespaceAlias: { w: namespaces.w } })
@@ -330,6 +335,22 @@ const appendUnderline = ({ parent, value }) => {
   }
   return underline.up();
 };
+
+// Word shows a line feed inside <w:t> as a space, so with browserLayout each
+// <pre> line gets its own <w:t> with a <w:br/> between them.
+const buildTextElements = (text, preformatted, options = {}) =>
+  preformatted && options.browserLayout
+    ? text
+        .split(/\r?\n/)
+        .flatMap((line, index) =>
+          index === 0
+            ? [buildTextElement(line, options)]
+            : [buildLineBreak(), buildTextElement(line, options)]
+        )
+    : [buildTextElement(text, options)];
+
+const importFragments = (parent, fragments) =>
+  fragments.forEach((textFragment) => parent.import(textFragment));
 
 const buildTextDecoration = (value) => {
   if (value.line === 'underline') {
@@ -893,6 +914,7 @@ const modifiedStyleAttributesBuilder = (docxDocumentInstance, vNode, attributes,
         }
       } else if (vNodeStyleKey === 'font-family') {
         modifiedAttributes.font = docxDocumentInstance.createFont(vNodeStyleValue);
+        modifiedAttributes.eastAsiaFont = browserLayout;
       } else if (vNodeStyleKey === 'font-size' && !browserLayout) {
         modifiedAttributes.fontSize = fixupFontSize(vNodeStyleValue, docxDocumentInstance);
       } else if (vNodeStyleKey === 'font-size') {
@@ -1139,7 +1161,9 @@ const modifiedStyleAttributesBuilder = (docxDocumentInstance, vNode, attributes,
     } else if (isVNode(vNode) && vNode.tagName === 'code') {
       modifiedAttributes.highlightColor = 'lightGray';
     } else if (isVNode(vNode) && vNode.tagName === 'pre') {
+      modifiedAttributes.eastAsiaFont = browserLayout;
       modifiedAttributes.font = 'Courier';
+      modifiedAttributes.preformatted = true;
     }
   }
 
@@ -1174,7 +1198,7 @@ const buildFormatting = (htmlTag, options) => {
     case 'highlightColor':
       return buildHighlight(options && options.color ? options.color : 'lightGray');
     case 'font':
-      return buildRunFontFragment(options.font);
+      return buildRunFontFragment(options.font, { eastAsia: options.eastAsiaFont });
     case 'pre':
       return buildRunFontFragment('Courier');
     case 'color':
@@ -1349,6 +1373,10 @@ const buildRunProperties = (attributes) => {
 
       if (key === 'fontSize' || key === 'font') {
         options[key] = attributes[key];
+      }
+
+      if (key === 'font') {
+        options.eastAsiaFont = attributes.eastAsiaFont;
       }
 
       if ((key === 'strong' || key === 'i') && attributes[key] === false) {
@@ -1706,12 +1734,13 @@ const buildRun = async (vNode, attributes, docxDocumentInstance) => {
     while (vNodes.length) {
       const tempVNode = vNodes.shift();
       if (isVText(tempVNode)) {
-        const textFragment = buildTextElement(
+        const textFragments = buildTextElements(
           transformText(
             tempVNode.text,
             formattingFragmentAttributes.textTransform || tempAttributes.textTransform,
             layoutOf(docxDocumentInstance)
           ),
+          tempAttributes.preformatted,
           layoutOf(docxDocumentInstance)
         );
         // formattingFragmentAttributes carries inline <strong>/<em>/<u>/<del>
@@ -1726,7 +1755,7 @@ const buildRun = async (vNode, attributes, docxDocumentInstance) => {
           ...formattingFragmentAttributes,
         });
         tempRunFragment.import(tempRunPropertiesFragment);
-        tempRunFragment.import(textFragment);
+        importFragments(tempRunFragment, textFragments);
         runFragmentsArray.push(tempRunFragment);
 
         // re initialize temp run fragments with new fragment. formatting
@@ -1778,6 +1807,10 @@ const buildRun = async (vNode, attributes, docxDocumentInstance) => {
             case 'strike':
               tempAttributes.strike = true;
               break;
+            case 'pre': {
+              tempAttributes.preformatted = true;
+              break;
+            }
           }
           const formattingFragment = buildFormatting(tempVNode);
           formattingFragmentAttributes = modifiedStyleAttributesBuilder(
@@ -1882,11 +1915,9 @@ const buildRun = async (vNode, attributes, docxDocumentInstance) => {
   // (notably the phrasing-tag branch above).
   runFragment.import(sortRprChildren(runPropertiesFragment));
   if (isVText(vNode)) {
-    const textFragment = buildTextElement(
-      transformText(vNode.text, attributes.textTransform, layoutOf(docxDocumentInstance)),
-      layoutOf(docxDocumentInstance)
-    );
-    runFragment.import(textFragment);
+    const layout = layoutOf(docxDocumentInstance);
+    const text = transformText(vNode.text, attributes.textTransform, layout);
+    importFragments(runFragment, buildTextElements(text, attributes.preformatted, layout));
   } else if (attributes && attributes.type === 'picture') {
     const imageSource = vNode.properties.src;
 
@@ -4718,6 +4749,7 @@ const buildTableRow = async (
           }
         } else if (tableRowStlyeKey === 'font-family') {
           modifiedAttributes.font = docxDocumentInstance.createFont(tableRowStyleValue);
+          modifiedAttributes.eastAsiaFont = docxDocumentInstance.browserLayout;
         } else if (tableRowStlyeKey === 'font-weight') {
           // FIXME: remove bold check when other font weights are handled.
           if (tableRowStyleValue === 'bold') {
@@ -5042,6 +5074,12 @@ const buildTableProperties = (attributes) => {
   });
 };
 
+// A table's children in the order they render: <tfoot> goes last, wherever it is in the source.
+const tableChildrenInRenderOrder = (tableVNode) => [
+  ...tableVNode.children.filter((childVNode) => childVNode.tagName !== 'tfoot'),
+  ...tableVNode.children.filter((childVNode) => childVNode.tagName === 'tfoot'),
+];
+
 // The grid a table is laid over: its <col>s, or else its first row's cells and
 // their spans — as its <w:tblGrid> is built below.
 const tableGridColumnCountOf = (tableVNode) => {
@@ -5052,8 +5090,8 @@ const tableGridColumnCountOf = (tableVNode) => {
   if (colgroup && vNodeHasChildren(colgroup)) {
     return colgroup.children.filter((childVNode) => childVNode.tagName === 'col').length;
   }
-  const rows = tableVNode.children.flatMap((childVNode) =>
-    ['thead', 'tbody'].includes(childVNode.tagName) && vNodeHasChildren(childVNode)
+  const rows = tableChildrenInRenderOrder(tableVNode).flatMap((childVNode) =>
+    ['thead', 'tbody', 'tfoot'].includes(childVNode.tagName) && vNodeHasChildren(childVNode)
       ? childVNode.children
       : [childVNode]
   );
@@ -5443,8 +5481,9 @@ const buildTable = async (vNode, attributes, docxDocumentInstance) => {
   let isTableGridBuilt = false;
   const rowSpanMap = new Map();
   if (vNodeHasChildren(vNode)) {
-    for (let index = 0; index < vNode.children.length; index++) {
-      const childVNode = vNode.children[index];
+    const tableChildren = tableChildrenInRenderOrder(vNode);
+    for (let index = 0; index < tableChildren.length; index++) {
+      const childVNode = tableChildren[index];
       if (childVNode.tagName === 'colgroup' && !isTableGridBuilt) {
         const tableGridFragment = buildTableGrid(childVNode, modifiedAttributes);
         tableFragment.import(tableGridFragment);
@@ -5475,7 +5514,12 @@ const buildTable = async (vNode, attributes, docxDocumentInstance) => {
             }
           }
         }
-      } else if (childVNode.tagName === 'tbody') {
+      } else if (childVNode.tagName === 'tbody' || childVNode.tagName === 'tfoot') {
+        const isFooter = childVNode.tagName === 'tfoot';
+        // A rowspan never crosses into the footer, and a footer below other rows is not the
+        // table's first row, so it must not take the table's top border.
+        const sectionRowSpanMap = isFooter ? new Map() : rowSpanMap;
+        const rowsAbove = isFooter && isTableGridBuilt ? 1 : 0;
         for (let iteratorIndex = 0; iteratorIndex < childVNode.children.length; iteratorIndex++) {
           const grandChildVNode = childVNode.children[iteratorIndex];
           if (grandChildVNode.tagName === 'tr') {
@@ -5490,9 +5534,12 @@ const buildTable = async (vNode, attributes, docxDocumentInstance) => {
             const tableRowFragment = await buildTableRow(
               grandChildVNode,
               modifiedAttributes,
-              rowSpanMap,
+              sectionRowSpanMap,
               docxDocumentInstance,
-              setBorderIndexEquivalent(iteratorIndex, childVNode.children.length)
+              setBorderIndexEquivalent(
+                iteratorIndex + rowsAbove,
+                childVNode.children.length + rowsAbove
+              )
             );
             if (tableRowFragment) {
               tableFragment.import(tableRowFragment);
