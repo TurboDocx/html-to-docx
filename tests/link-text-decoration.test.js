@@ -110,6 +110,69 @@ describe('a link with its own style, with browserLayout', () => {
     });
   });
 
+  // Blue on white in 1.24.0: a color without the background it was chosen for must not hide the text.
+  describe('stays readable', () => {
+    test.each([
+      'background:linear-gradient(#06f,#03c);color:#fff',
+      'background-image:url(a.png);color:white',
+      'background:#0b5cff none repeat scroll 0 0;color:#fff',
+      'background-color:rgba(11,92,255,1);color:#ffffff',
+      'background-color:var(--b);color:#ffcc00',
+      'color:#fff',
+      'background-color:#0000ee;color:#ffffff !important',
+      'background:#0b5cff;color:var(--w)',
+    ])('%s is not read', async (style) => {
+      await expect(render(`<p>a ${link(style)}</p>`)).resolves.toStrictEqual(
+        await render(`<p>a ${link()}</p>`)
+      );
+    });
+
+    test.each([
+      ['a table cell', (a) => `<table><tr><td bgcolor="#0b5cff"><p>a ${a}</p></td></tr></table>`],
+      ['a container', (a) => `<div style="background-color:#0b5cff"><p>a ${a}</p></div>`],
+      ['a light paragraph', (a) => `<p style="background-color:#fafafa">a ${a}</p>`],
+    ])('white is not read on the background of %s', async (_, wrap) => {
+      const [styled, plain] = [link('color:#fff'), link()].map((a) => wrap(a));
+      await expect(render(styled)).resolves.toStrictEqual(await render(plain));
+    });
+
+    test.each([
+      ['its own background', `<p>a ${link('color:#fff;background-color:#0b5cff')}</p>`],
+      [
+        'the background of its paragraph',
+        `<p style="background-color:#0b5cff">a ${link('color:#fff')}</p>`,
+      ],
+    ])('white is read on %s', async (_, html) => {
+      const [xml] = await render(html);
+      expect(linksOf(xml)[0]).toContain('<w:color w:val="ffffff"/>');
+      expect(linksOf(xml)[0]).toContain('w:fill="0b5cff"');
+    });
+
+    test('a dark color is read without a background', async () => {
+      const [xml] = await render(`<p>a ${link('color:red;background:none')}</p>`);
+      expect(linksOf(xml)[0]).toContain('<w:color w:val="ff0000"/>');
+    });
+  });
+
+  test('a color out of range is not read', async () => {
+    await expect(render(`<p>a ${link('color:rgb(999,999,999)')}</p>`)).resolves.toStrictEqual(
+      await render(`<p>a ${link()}</p>`)
+    );
+  });
+
+  test('a style that names no property changes nothing', async () => {
+    await expect(render(`<p>a ${link('undefined:none')}</p>`)).resolves.toStrictEqual(
+      await render(`<p>a ${link()}</p>`)
+    );
+  });
+
+  test('the strike around a link comes before its underline, or Word would drop it', async () => {
+    const [xml] = await render(
+      `<p style="text-decoration:line-through">a ${link('text-decoration:none', '<b>x</b>')}</p>`
+    );
+    expect(linksOf(xml)[0]).toMatch(/<w:strike [^>]*>\s*<w:u w:val="none"\/>/);
+  });
+
   test('the later of text-decoration and text-decoration-line decides', async () => {
     const [off] = await render(
       `<p>${link('text-decoration-line:underline;text-decoration:none')}</p>`

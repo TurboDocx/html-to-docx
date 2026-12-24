@@ -1423,8 +1423,8 @@ const RPR_ATTRIBUTE_ORDER = [
   'highlightColor', //     → <w:highlight> (slot 26)
   'ins', //                → <w:u>         (slot 27)
   'u', //                  → <w:u>         (slot 27)
-  'noUnderline', //        → <w:u>         (slot 27)
   'textDecoration', //     → <w:u>/<w:strike> — placed at u (slot 27)
+  'noUnderline', //        → <w:u>         (slot 27), after the strike of textDecoration
   'backgroundColor', //    → <w:shd>       (slot 30)
   'sub', //                → <w:vertAlign> (slot 32)
   'sup', //                → <w:vertAlign> (slot 32)
@@ -2286,9 +2286,13 @@ const linkStyleValues = {
   color: isLinkColor,
   background: isLinkColor,
   'background-color': isLinkColor,
-  'font-size': (value) => /^[1-9]\d{0,2}(?:\.\d+)?(?:pt|px)$/i.test(value),
+  'font-size': (value) => /^[1-9]\d{0,2}(?:\.\d{1,4})?(?:pt|px)$/i.test(value),
   'font-style': (value) => /^(?:italic|oblique|normal)$/i.test(value),
   'font-weight': (value) => /^(?:bold|bolder|normal|lighter|[1-9]\d{2})$/i.test(value),
+};
+const isLightColor = (hexColor) => {
+  const [red, green, blue] = hexColor.match(/../g).map((channel) => Number.parseInt(channel, 16));
+  return 0.299 * red + 0.587 * green + 0.114 * blue > 186;
 };
 const linkDecorationKeys = new Set(['text-decoration', 'text-decoration-line']);
 
@@ -2307,8 +2311,23 @@ const linkAttributes = ({ vNode, attributes, docxDocumentInstance }) => {
         linkStyleValues[key](value)
     )
   );
+  // A link's color and background are chosen for each other: one without the other can hide the text.
+  if (style.color && !understood.color) {
+    delete understood.background;
+    delete understood['background-color'];
+  }
+  if (
+    understood.color &&
+    !understood.background &&
+    !understood['background-color'] &&
+    isLightColor(fixupColorCode(understood.color)) &&
+    isLightColor(attributes.backgroundColor || 'ffffff')
+  ) {
+    delete understood.color;
+  }
   // The Hyperlink style underlines, so `none` has to be said on the run. The later declaration wins.
-  const decoration = style[Object.keys(style).findLast((key) => linkDecorationKeys.has(key))];
+  const [, decoration] =
+    Object.entries(style).findLast(([key]) => linkDecorationKeys.has(key)) || [];
 
   return {
     ...modifiedStyleAttributesBuilder(
