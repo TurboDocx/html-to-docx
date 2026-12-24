@@ -31,7 +31,7 @@ import {
 } from 'domutils';
 
 import { colorlessColors } from '../constants';
-import { isColorCode } from '../utils/color-conversion';
+import { fixupColorCode, isColorCode, isLightColor } from '../utils/color-conversion';
 
 // The most a stylesheet may cost for each node of the document, in nodes looked at and characters
 // written. Bootstrap on a page built with it takes about 200. Past the limit the stylesheet is not
@@ -99,6 +99,13 @@ const isReadable = ({ property, value }) =>
   !unreadableValue.test(value) &&
   (!COLOR_PROPERTIES.has(property) || colorlessColors.includes(value) || isColorCode(value));
 
+// These mean "no background of its own"; any other background that cannot be read is a loss.
+const NO_BACKGROUND = /^(none|inherit|initial|unset|revert|revert-layer)$/i;
+const isLostBackground = (declaration) =>
+  /^background(-color)?$/.test(declaration.property) &&
+  !NO_BACKGROUND.test(declaration.value) &&
+  !isReadable(declaration);
+
 // Which slot of an [ids, classes, types] specificity each part of a selector counts in.
 const SPECIFICITY_SLOT = {
   IdSelector: 0,
@@ -132,8 +139,7 @@ const declarationsOf = (blockNode) =>
       property: property.toLowerCase(),
       value: generate(value).trim(),
       important: Boolean(important),
-    }))
-    .filter((declaration) => isReadable(declaration));
+    }));
 
 const NAME_PREFIX = { TypeSelector: '', ClassSelector: '.', IdSelector: '#' };
 
@@ -156,9 +162,16 @@ const readRules = ({ cssText, names }) =>
   parse(cssText, { onParseError: () => {} })
     .children.toArray()
     .filter((node) => node.type === 'Rule' && node.prelude.type === 'SelectorList')
-    .map((rule) => ({ rule, declarations: declarationsOf(rule.block) }))
-    .filter(({ declarations }) => declarations.length > 0)
-    .flatMap(({ rule, declarations }) =>
+    .map((rule) => {
+      const declarations = declarationsOf(rule.block);
+      return {
+        rule,
+        declarations: declarations.filter((declaration) => isReadable(declaration)),
+        losesBackground: declarations.some((declaration) => isLostBackground(declaration)),
+      };
+    })
+    .filter(({ declarations, losesBackground }) => declarations.length > 0 || losesBackground)
+    .flatMap(({ rule, declarations, losesBackground }) =>
       rule.prelude.children
         .toArray()
         .filter((selectorNode) => canMatch({ selectorNode, names }))
@@ -166,6 +179,7 @@ const readRules = ({ cssText, names }) =>
           selector: generate(selectorNode),
           specificity: specificityOf(selectorNode),
           declarations,
+          losesBackground,
         }))
     );
 
@@ -240,7 +254,7 @@ export const extractAndStripStyleTags = ({ dom }) => {
 const stylesOf = ({ rules, root, budget, nodeCount }) => {
   const options = { adapter: countingAdapter({ budget }), pseudos };
   const styles = new Map();
-  rules.toSorted(bySpecificity).forEach(({ selector, declarations }) => {
+  rules.toSorted(bySpecificity).forEach(({ selector, declarations, losesBackground }) => {
     // css-select walks the whole document for each selector.
     spend({ budget, steps: nodeCount });
     matchingElements({ selector, root, options }).forEach((element) => {
@@ -251,6 +265,7 @@ const stylesOf = ({ rules, root, budget, nodeCount }) => {
         removeCovered({ style, property });
         style.set(property, value);
       });
+      layers.lostBackground ||= losesBackground;
       styles.set(element, layers);
     });
   });
@@ -258,6 +273,30 @@ const stylesOf = ({ rules, root, budget, nodeCount }) => {
 };
 
 const cssTextOf = (style) => [...style].map(([name, value]) => `${name}: ${value}; `).join('');
+
+const INLINE_BACKGROUND = /(^|;)\s*background(-color)?\s*:(?!\s*(none|transparent))/i;
+const hasBackground = ({ element, layers }) =>
+  INLINE_BACKGROUND.test(element.attribs.style || '') ||
+  [layers?.normal, layers?.important].some((style) =>
+    ['background', 'background-color'].some(
+      (name) => style?.has(name) && !colorlessColors.includes(style.get(name))
+    )
+  );
+
+// Light text on a background that was left out would be white on white, so its color goes too.
+// `elements` is in document order: an element comes after the ones around it.
+const dropHiddenColors = ({ styles, elements }) => {
+  const withLostBackground = new Set();
+  elements.forEach((element) => {
+    const layers = styles.get(element);
+    if (hasBackground({ element, layers })) return;
+    if (!layers?.lostBackground && !withLostBackground.has(element.parent)) return;
+    withLostBackground.add(element);
+    [layers?.normal, layers?.important]
+      .filter((style) => style?.has('color') && isLightColor(fixupColorCode(style.get('color'))))
+      .forEach((style) => style.delete('color'));
+  });
+};
 
 // Applies `css`, then the DOM's own <style> tags, to an htmlparser2 DOM, in place.
 export const applyStylesheet = ({ dom, css }) => {
@@ -287,6 +326,7 @@ export const applyStylesheet = ({ dom, css }) => {
     return;
   }
 
+  dropHiddenColors({ styles, elements });
   styles.forEach(({ normal, important }, element) => {
     const inlineStyle = element.attribs.style || '';
     inlineShorthands(inlineStyle).forEach((property) => {

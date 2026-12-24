@@ -67,3 +67,46 @@ export const hex3ToHex = (red, green, blue) => {
 
   return hexColorCode;
 };
+
+export const fixupColorCode = (colorCodeString) => {
+  if (Object.hasOwn(colorNames, colorCodeString.toLowerCase())) {
+    const [red, green, blue] = colorNames[colorCodeString.toLowerCase()];
+
+    return rgbToHex(red, green, blue);
+  }
+  if (rgbRegex.test(colorCodeString)) {
+    const matchedParts = colorCodeString.match(rgbRegex);
+    const red = matchedParts[1];
+    const green = matchedParts[2];
+    const blue = matchedParts[3];
+
+    return rgbToHex(red, green, blue);
+  }
+  if (hslRegex.test(colorCodeString)) {
+    const matchedParts = colorCodeString.match(hslRegex);
+    const hue = matchedParts[1];
+    const saturation = matchedParts[2];
+    const luminosity = matchedParts[3];
+
+    return hslToHex(hue, saturation, luminosity);
+  }
+  if (hexRegex.test(colorCodeString)) {
+    const matchedParts = colorCodeString.match(hexRegex);
+
+    return matchedParts[1];
+  }
+  if (hex3Regex.test(colorCodeString)) {
+    const matchedParts = colorCodeString.match(hex3Regex);
+    const red = matchedParts[1];
+    const green = matchedParts[2];
+    const blue = matchedParts[3];
+
+    return hex3ToHex(red, green, blue);
+  }
+  return '000000';
+};
+
+export const isLightColor = (hexColor) => {
+  const [red, green, blue] = hexColor.match(/../g).map((channel) => Number.parseInt(channel, 16));
+  return 0.299 * red + 0.587 * green + 0.114 * blue > 186;
+};

@@ -480,7 +480,9 @@ How it resolves:
   `revert`, or is a `color`, `background-color` or `background` this library
   cannot read as a colour (`currentColor`, `rgba(...)`, `hsl(200 50% 40%)`,
   `none`, `url(...)`). An earlier readable declaration then stays in effect, so
-  `background: none` does not remove a background set by another rule. Custom
+  `background: none` does not remove a background set by another rule. A light
+  text color is left out together with the background behind it, so that the
+  text stays readable. Custom
   properties (`--name`) are ignored. Inline styles are read as before.
 - **`:root`** is the `<html>` element; in a fragment without one it matches
   nothing.

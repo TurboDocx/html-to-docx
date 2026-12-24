@@ -5,23 +5,13 @@
 /* eslint-disable no-plusplus */
 /* eslint-disable no-else-return */
 import { fragment } from 'xmlbuilder2';
-import colorNames from 'color-name';
 import { cloneDeep } from 'lodash';
 import { VNode, isVNode, isVText } from '../vdom/index';
 import { parseDataUrl, downloadAndCacheImage, buildImage, measureImage } from '../utils/image';
 
 import namespaces from '../namespaces';
 import { buildMath, isEquation } from '../utils/math';
-import {
-  rgbToHex,
-  hslToHex,
-  hslRegex,
-  rgbRegex,
-  hexRegex,
-  hex3Regex,
-  hex3ToHex,
-  isColorCode,
-} from '../utils/color-conversion';
+import { hex3ToHex, isColorCode, isLightColor, fixupColorCode } from '../utils/color-conversion';
 import {
   pixelToEMU,
   pixelRegex,
@@ -107,40 +97,6 @@ const isTextDecorationStyle = (style) =>
   ['solid', 'dotted', 'double', 'dashed', 'wavy'].includes(style);
 
 // eslint-disable-next-line eslint-js/consistent-return
-const fixupColorCode = (colorCodeString) => {
-  if (Object.prototype.hasOwnProperty.call(colorNames, colorCodeString.toLowerCase())) {
-    const [red, green, blue] = colorNames[colorCodeString.toLowerCase()];
-
-    return rgbToHex(red, green, blue);
-  } else if (rgbRegex.test(colorCodeString)) {
-    const matchedParts = colorCodeString.match(rgbRegex);
-    const red = matchedParts[1];
-    const green = matchedParts[2];
-    const blue = matchedParts[3];
-
-    return rgbToHex(red, green, blue);
-  } else if (hslRegex.test(colorCodeString)) {
-    const matchedParts = colorCodeString.match(hslRegex);
-    const hue = matchedParts[1];
-    const saturation = matchedParts[2];
-    const luminosity = matchedParts[3];
-
-    return hslToHex(hue, saturation, luminosity);
-  } else if (hexRegex.test(colorCodeString)) {
-    const matchedParts = colorCodeString.match(hexRegex);
-
-    return matchedParts[1];
-  } else if (hex3Regex.test(colorCodeString)) {
-    const matchedParts = colorCodeString.match(hex3Regex);
-    const red = matchedParts[1];
-    const green = matchedParts[2];
-    const blue = matchedParts[3];
-
-    return hex3ToHex(red, green, blue);
-  } else {
-    return '000000';
-  }
-};
 
 // Whether a conversion lays out as a browser does (the browserLayout option), for helpers that
 // otherwise only see the text or attributes they build.
@@ -2283,10 +2239,6 @@ const linkStyleValues = {
   'font-size': (value) => /^[1-9]\d{0,2}(?:\.\d{1,4})?(?:pt|px)$/i.test(value),
   'font-style': (value) => /^(?:italic|oblique|normal)$/i.test(value),
   'font-weight': (value) => /^(?:bold|bolder|normal|lighter|[1-9]\d{2})$/i.test(value),
-};
-const isLightColor = (hexColor) => {
-  const [red, green, blue] = hexColor.match(/../g).map((channel) => Number.parseInt(channel, 16));
-  return 0.299 * red + 0.587 * green + 0.114 * blue > 186;
 };
 const linkDecorationKeys = new Set(['text-decoration', 'text-decoration-line']);
 

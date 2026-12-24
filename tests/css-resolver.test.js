@@ -299,6 +299,59 @@ describe('CSS resolver - values the library cannot read', () => {
     expect(styleFor({ css: `p { ${property}: ${value}; }` })[property]).toBe(value);
   });
 
+  // White text on a background that is left out would be white on white.
+  test.each([
+    ['its own rule', '.a { background: var(--b); color: #fff }', '<p class="a">t</p>'],
+    [
+      'a gradient',
+      '.a { background: linear-gradient(red, blue); color: white }',
+      '<p class="a">t</p>',
+    ],
+    [
+      'another rule',
+      '.a { color: #fff } .b { background-color: rgba(var(--b), 1) !important }',
+      '<p class="a b">t</p>',
+    ],
+    [
+      'an element around it',
+      '.b { background: var(--b) } p { color: #fff }',
+      '<div class="b"><p>t</p></div>',
+    ],
+    [
+      'an !important color',
+      '.a { background: var(--b); color: #fff !important }',
+      '<p class="a">t</p>',
+    ],
+  ])('a light color is dropped with the background of %s', (_, css, html) => {
+    expect(styleFor({ css, html })).not.toHaveProperty('color');
+  });
+
+  test.each([
+    ['no background was dropped', 'p { color: #fff }', '<p>t</p>'],
+    [
+      'a background can be read',
+      'p { background: #036; background: var(--b); color: #fff }',
+      '<p>t</p>',
+    ],
+    [
+      'an inline background can be read',
+      'p { background: var(--b); color: #fff }',
+      '<p style="background: #036">t</p>',
+    ],
+    [
+      'an element between has a background',
+      'div { background: var(--b) } p { color: #fff; background: #036 }',
+      '<div><p>t</p></div>',
+    ],
+    ['`none` was dropped', 'p { background: none; color: #fff }', '<p>t</p>'],
+  ])('a light color is kept when %s', (_, css, html) => {
+    expect(styleFor({ css, html }).color).toBe('#fff');
+  });
+
+  test('a dark color is kept when its background is dropped', () => {
+    expect(styleFor({ css: 'p { background: var(--b); color: #333 }' }).color).toBe('#333');
+  });
+
   test('an inline value is passed on as before', () => {
     const style = styleFor({ css: '', html: '<p style="color: banana; font-size: inherit">t</p>' });
     expect(style).toStrictEqual({ color: 'banana', 'font-size': 'inherit' });
