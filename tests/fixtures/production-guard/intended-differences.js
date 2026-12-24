@@ -203,11 +203,10 @@ const intendedDifferences = [
     reason: 'With browserLayout, text-indent indents the first line of a paragraph (#140)',
     cases: ['browserLayout: textIndents'],
     part: 'word/document.xml',
-    from: /(?<=<w:spacing [^>]*>\n)(?=(?: {8}<w:rPr>\n(?: {10}<.*\n)*)? {6}<w:r>\n(?: {8,}<.*\n)* {10}"([a-d])"\n)/g,
+    from: /(?<=<w:spacing [^>]*>\n)(?=(?: {8}<w:rPr>\n(?: {10}<.*\n)*)? {6}<w:r>\n(?: {8,}<.*\n)* {10}"([acd])"\n)/g,
     to: (_, text) => {
       const indent = {
         a: 'w:firstLine="600"',
-        b: 'w:hanging="440"',
         c: 'w:firstLine="400"',
         d: 'w:firstLine="400"',
       }[text];
