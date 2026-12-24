@@ -258,3 +258,145 @@ describe('CSS resolver - what a stylesheet may hold', () => {
     expect(dom[0].attribs.style).toBe('margin: 0; color: blue; ');
   });
 });
+
+describe('CSS resolver - values the library cannot read', () => {
+  const styleFor = ({ css, html = '<p class="a">t</p>' }) =>
+    styleOf(findNode(convertHTML({ css }, html), 'p'));
+
+  test.each([
+    'inherit',
+    'currentColor',
+    'banana',
+    'hsl(200 50% 40%)',
+    'rgba(255, 0, 0, .5)',
+    'var(--brand)',
+  ])('color: %s is dropped and an earlier color stays', (value) => {
+    expect(styleFor({ css: `p { color: #ff0000; } .a { color: ${value}; }` }).color).toBe(
+      '#ff0000'
+    );
+  });
+
+  test.each([
+    ['background', 'none'],
+    ['background', 'url(a.png)'],
+    ['background-color', 'var(--bg)'],
+    ['font-size', 'calc(1rem + 2px)'],
+    ['font-size', 'inherit'],
+    ['font-family', 'var(--font)'],
+    ['--brand', '#ff0000'],
+  ])('%s: %s is dropped', (property, value) => {
+    expect(styleFor({ css: `p { ${property}: ${value}; }` })).toStrictEqual({});
+  });
+
+  test.each([
+    ['color', 'rgb(255,0,0)'],
+    ['color', 'RED'],
+    ['background', 'transparent'],
+    ['background', '#fff url(a.png)'],
+    ['background-color', 'hsl(200,50%,40%)'],
+    ['font-size', '1.5em'],
+  ])('%s: %s is kept', (property, value) => {
+    expect(styleFor({ css: `p { ${property}: ${value}; }` })[property]).toBe(value);
+  });
+
+  test('an inline value is passed on as before', () => {
+    const style = styleFor({ css: '', html: '<p style="color: banana; font-size: inherit">t</p>' });
+    expect(style).toStrictEqual({ color: 'banana', 'font-size': 'inherit' });
+  });
+});
+
+describe('CSS resolver - shorthands, !important and :root', () => {
+  const styleAttribute = ({ css, html }) => {
+    const { children: dom } = parseDocument(html);
+    applyStylesheet({ dom, css });
+    return dom[0].attribs.style;
+  };
+
+  test('a later shorthand removes the longhands it covers', () => {
+    const css = 'p { margin-left: 40px; border-top-color: red; } .b { margin: 0; border: 0; }';
+    expect(styleAttribute({ css, html: '<p class="b">t</p>' })).toBe('margin: 0; border: 0; ');
+  });
+
+  test('a shorthand leaves what it does not set', () => {
+    const css =
+      'p { border-collapse: collapse; page-break-before: always; } .b { border: 0; page: x; }';
+    expect(styleAttribute({ css, html: '<p class="b">t</p>' })).toBe(
+      'border-collapse: collapse; page-break-before: always; border: 0; page: x; '
+    );
+  });
+
+  test('a longhand after its shorthand is kept', () => {
+    const css = 'p { margin: 0; } .b { margin-left: 40px; }';
+    expect(styleAttribute({ css, html: '<p class="b">t</p>' })).toBe(
+      'margin: 0; margin-left: 40px; '
+    );
+  });
+
+  test('an inline shorthand removes the stylesheet longhands it covers', () => {
+    const css = 'p { margin-left: 40px; color: red; }';
+    expect(styleAttribute({ css, html: '<p style="margin:0">t</p>' })).toBe('color: red; margin:0');
+  });
+
+  test('an inline style alone is not rewritten', () => {
+    const html = '<p style="margin-left:40px;margin:0">t</p>';
+    expect(styleAttribute({ css: 'h1 { color: red; }', html })).toBe('margin-left:40px;margin:0');
+  });
+
+  test('!important beats a more specific rule and the inline style', () => {
+    const css = 'p { color: red !important; text-align: center; } #x { color: blue; }';
+    const style = styleOf(
+      findNode(convertHTML({ css }, '<p id="x" style="color: green">t</p>'), 'p')
+    );
+    expect(style).toStrictEqual({ color: 'red', 'text-align': 'center' });
+  });
+
+  test(':root is the <html> element, not the top of a fragment', () => {
+    const css = ':root { color: black; } p { color: red; }';
+    expect(styleAttribute({ css, html: '<p>t</p>' })).toBe('color: red; ');
+    expect(styleAttribute({ css, html: '<html><body><p>t</p></body></html>' })).toBe(
+      'color: black; '
+    );
+  });
+});
+
+describe('CSS resolver - what a stylesheet may cost', () => {
+  const paragraphs = '<p>t</p>'.repeat(150);
+  const colorOfFirst = ({ css, html = paragraphs }) =>
+    styleOf(findNode(convertHTML({ css }, html), 'p')).color;
+
+  test('a stylesheet that costs too much to match is not applied', () => {
+    expect(
+      colorOfFirst({ css: 'p { color: blue; } :not(p) ~ p ~ p ~ p ~ p { color: red; }' })
+    ).toBeUndefined();
+  });
+
+  test('a stylesheet that writes too much on every element is not applied', () => {
+    const css = `p { color: blue; } p { font-family: ${'a'.repeat(50000)}; }`;
+    expect(colorOfFirst({ css })).toBeUndefined();
+  });
+
+  test('a rule for a name the document does not hold costs nothing', () => {
+    const css = `p { color: blue; } ${'.absent ~ p ~ p ~ p ~ p, #absent ~ p ~ p ~ p ~ p, h6 ~ p ~ p ~ p ~ p {}'.repeat(
+      50
+    )}`;
+    expect(colorOfFirst({ css })).toBe('blue');
+  });
+
+  test('a large stylesheet for a small part of a large document applies', () => {
+    const css = Array.from({ length: 3000 }, (_, index) => `.c${index} { color: blue; }`).join('');
+    expect(colorOfFirst({ css, html: `<p class="c2999">t</p>${paragraphs}` })).toBe('blue');
+  });
+
+  test(':contains() is not CSS and matches nothing', () => {
+    expect(colorOfFirst({ css: 'p:contains("t") { color: red; }' })).toBeUndefined();
+  });
+
+  test('a name from Object.prototype is not a pseudo-class or a property to keep', () => {
+    const css =
+      'p:toString { color: red; } p:constructor { color: red; } p { __proto__: x; constructor: y; }';
+    const { children: dom } = parseDocument('<p>t</p>');
+    applyStylesheet({ dom, css });
+    expect(dom[0].attribs.style).toBe('__proto__: x; constructor: y; ');
+    expect({}.x).toBeUndefined();
+  });
+});

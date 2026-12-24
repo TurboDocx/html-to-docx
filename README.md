@@ -431,7 +431,7 @@ Full examples can be found under `example/`, including a complete
     - `keepNext` <?[Boolean]> keep with next paragraph. Defaults to `true`
     - `outlineLevel` <?[Number]> outline level (0-5)
   - `decodeUnicode` <?[Boolean]> flag to enable unicode decoding of header, body and footer. Defaults to `false`.
-  - `css` <?[String]> a CSS stylesheet applied to the content, header, and footer HTML. Selectors (type, class, id, descendant, grouped, etc.) are resolved by specificity and folded into each element's style; an element's own inline `style` wins. Embedded `<style>` tags in the HTML are honored too once this option is given; `css: ''` turns on just those. See [CSS Stylesheet Support](#css-stylesheet-support). Defaults to `null`.
+  - `css` <?[String]> a CSS stylesheet applied to the content, header, and footer HTML. Selectors (type, class, id, descendant, grouped, etc.) are resolved by specificity and folded into each element's style; an element's own inline `style` wins over all but `!important`. Embedded `<style>` tags in the HTML are honored too once this option is given; `css: ''` turns on just those. A stylesheet that costs too much to apply is left out. See [CSS Stylesheet Support](#css-stylesheet-support). Defaults to `null`.
   - `lang` <?[String]> language localization code for spell checker to work properly. Defaults to `en-US`.
   - `direction` <?[String]> text direction for RTL (right-to-left) languages. Set to `'rtl'` for Arabic, Hebrew, etc. Defaults to `'ltr'`.
   - `preProcessing` <?[Object]>
@@ -493,8 +493,25 @@ How it resolves:
 - **Specificity & cascade:** rules are applied by specificity
   (id > class/attribute > type), with source order breaking ties. What is inside
   `:not()` or `:is()` does not count.
-- **Inline wins:** an element's own inline `style` attribute always overrides a
+- **Inline wins:** an element's own inline `style` attribute overrides a
   matching stylesheet rule, so existing inline styles keep working unchanged.
+  Only a stylesheet declaration marked `!important` beats it, and beats more
+  specific rules.
+- **Shorthands:** a later `margin`, `padding`, `border`, `background` or
+  `text-decoration` replaces the earlier longhands it covers, so `margin: 0`
+  undoes an earlier `margin-left`, whether it comes from a later rule or from
+  the inline style. Inside one inline style the order still does not matter, as
+  before.
+- **Values that cannot be read:** a stylesheet declaration is ignored, as a
+  browser ignores what it does not know, when its value uses `var()`, `calc()`,
+  `min()`, `max()`, `clamp()` or `env()`, is `inherit`, `initial`, `unset` or
+  `revert`, or is a `color`, `background-color` or `background` this library
+  cannot read as a colour (`currentColor`, `rgba(...)`, `hsl(200 50% 40%)`,
+  `none`, `url(...)`). An earlier readable declaration then stays in effect, so
+  `background: none` does not remove a background set by another rule. Custom
+  properties (`--name`) are ignored. Inline styles are read as before.
+- **`:root`** is the `<html>` element; in a fragment without one it matches
+  nothing.
 - **Embedded `<style>` tags:** with the `css` option, `<style>` blocks inside
   your HTML are honored and removed from the output (those for another medium,
   such as `media="print"`, are only removed). Pass `css: ''` to use just those.
@@ -508,9 +525,22 @@ How it resolves:
   width/height, borders, background, text-decoration, and so on). Properties the
   library does not consume are ignored.
 
-Not supported in this version: `!important` (read as a normal declaration), at-rules such as `@media` and
-`@font-face`, and external `<link rel="stylesheet">` files (pass the CSS text
-via the `css` option instead).
+Not supported in this version: at-rules such as `@media` and `@font-face`,
+pseudo-elements, `:contains()` (it is not CSS), and external
+`<link rel="stylesheet">` files (pass the CSS text via the `css` option
+instead).
+
+**Limit:** a stylesheet may cost at most 20,000 steps for each node (element,
+text or comment) of the HTML it is applied to. A step is one element looked at
+while matching a selector, or one character of a declaration written onto an
+element; a selector that names a tag, class or id the HTML does not contain
+costs nothing. Past the limit the whole stylesheet is left out and the document
+is converted without it, so CSS you did not write cannot hold up a conversion.
+Bootstrap 5 on a page built with its classes takes about 200 steps per node.
+What can reach the limit: a selector that walks many siblings, such as
+`h2 ~ p` or `p:nth-of-type(2n)`, once one parent holds more than about 25,000
+elements; chains of several `~`; and a stylesheet with one rule per element for
+more than about 13,000 elements.
 
 A runnable example lives in [`example/example-css-stylesheet.mjs`](example/example-css-stylesheet.mjs).
 

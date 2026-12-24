@@ -1,9 +1,18 @@
 /* eslint-disable no-param-reassign */
+import colorNames from 'color-name';
 
 export const rgbRegex = /rgb\((\d+),\s*([\d.]+),\s*([\d.]+)\)/i;
 export const hslRegex = /hsl\((\d+),\s*([\d.]+)%,\s*([\d.]+)%\)/i;
 export const hexRegex = /#([0-9A-F]{6})/i;
 export const hex3Regex = /#([0-9A-F])([0-9A-F])([0-9A-F])/i;
+
+// The colours fixupColorCode reads; it writes any other value as black.
+export const isColorCode = (colorCode) =>
+  Object.hasOwn(colorNames, colorCode.toLowerCase()) ||
+  rgbRegex.test(colorCode) ||
+  hslRegex.test(colorCode) ||
+  hexRegex.test(colorCode) ||
+  hex3Regex.test(colorCode);
 
 // eslint-disable-next-line import/prefer-default-export
 export const rgbToHex = (red, green, blue) => {

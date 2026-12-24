@@ -135,6 +135,25 @@ describe('CSS stylesheet support - end to end', () => {
     styledParts.forEach((xml) => expect(xml).toMatch(/<w:jc\b[^>]*val="center"/));
   });
 
+  test.each([false, true])(
+    'a stylesheet value the library cannot read does not turn cells or text black (browserLayout: %s)',
+    async (browserLayout) => {
+      const html = '<table><tr><td class="plain">Cell</td></tr></table><p>Text</p>';
+      const css = `
+        td { background: #eeeeee; }
+        .plain { background: none; background-color: var(--bg); }
+        p { color: inherit; font-size: calc(1rem + 2px); }
+      `;
+
+      const buffer = await HTMLtoDOCX(html, null, { css, browserLayout, deterministicIds: true });
+      const { xml } = await parseDOCX(buffer);
+
+      expect(xml).toMatch(/<w:shd[^>]*w:fill="eeeeee"/);
+      expect(xml).not.toContain('000000');
+      expect(xml).not.toContain('<w:sz w:val="3"');
+    }
+  );
+
   test('no css option leaves output unchanged (backward compatible)', async () => {
     const html = '<p>Plain</p>';
     const buffer = await HTMLtoDOCX(html, null, { deterministicIds: true });

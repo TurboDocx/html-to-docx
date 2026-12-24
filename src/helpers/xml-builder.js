@@ -20,6 +20,7 @@ import {
   hexRegex,
   hex3Regex,
   hex3ToHex,
+  isColorCode,
 } from '../utils/color-conversion';
 import {
   pixelToEMU,
@@ -104,13 +105,6 @@ const isTextDecorationLine = (line) =>
 
 const isTextDecorationStyle = (style) =>
   ['solid', 'dotted', 'double', 'dashed', 'wavy'].includes(style);
-
-const isColorCode = (colorCode) =>
-  Object.prototype.hasOwnProperty.call(colorNames, colorCode.toLowerCase()) ||
-  rgbRegex.test(colorCode) ||
-  hslRegex.test(colorCode) ||
-  hexRegex.test(colorCode) ||
-  hex3Regex.test(colorCode);
 
 // eslint-disable-next-line eslint-js/consistent-return
 const fixupColorCode = (colorCodeString) => {
