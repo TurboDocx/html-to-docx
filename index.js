@@ -15,36 +15,51 @@ import { hasMathConverter } from './src/utils/math';
 // unclosed comment or <math> matches to the end of the input, which keeps the scan linear.
 const COMMENT_OR_MATH_REGEX = /<!--[\s\S]*?(?:-->|$)|<math(?=[\s>/])[\s\S]*?(?:(<\/math\s*>)|$)/gi;
 
-const minifyHTMLString = async ({ htmlString, keepMath }) => {
+const MINIFY_OPTIONS = { collapseWhitespace: true, removeComments: true };
+
+// A "<" that opens no tag, closing tag, comment or doctype is text, as in "must be < $5" or "a<b</p>".
+// A closing tag cut off at the end of the HTML is still one.
+const BARE_LESS_THAN = /<(?!\/?[a-z][\w:.-]*[\s/>]|\/[a-z][\w:.-]*$|[!?])/gi;
+
+// The minifier throws on HTML that browsers accept. Losing its whitespace cleanup is better than
+// losing the document, so the last resort is the HTML without minifying it.
+const minifyOrKeep = async (htmlString) => {
   try {
-    if (typeof htmlString === 'string' || htmlString instanceof String) {
-      const mathFragments = [];
-      // Random, so that no markup in the input can pass for a placeholder.
-      const placeholderId = nanoid();
-      const protectedHTMLString = String(htmlString).replaceAll(
-        COMMENT_OR_MATH_REGEX,
-        (match, closingMathTag) => {
-          if (!keepMath || !closingMathTag) return match;
-          mathFragments.push(match);
-          return `<span data-math="${placeholderId}:${mathFragments.length - 1}"></span>`;
-        }
-      );
-
-      const minifiedHTMLString = await minify(protectedHTMLString, {
-        collapseWhitespace: true,
-        removeComments: true,
-      });
-
-      return minifiedHTMLString.replaceAll(
-        new RegExp(`<span data-math="${placeholderId}:(\\d+)"></span>`, 'g'),
-        (match, index) => mathFragments[Number(index)]
-      );
+    return await minify(htmlString, MINIFY_OPTIONS);
+  } catch {
+    const escapedHTMLString = htmlString.replaceAll(BARE_LESS_THAN, '&lt;');
+    if (escapedHTMLString === htmlString) return htmlString;
+    try {
+      return await minify(escapedHTMLString, MINIFY_OPTIONS);
+    } catch {
+      return escapedHTMLString;
     }
+  }
+};
 
-    throw new Error('invalid html string');
-  } catch (error) {
+const minifyHTMLString = async ({ htmlString, keepMath }) => {
+  if (typeof htmlString !== 'string' && !(htmlString instanceof String)) {
     return null;
   }
+
+  const mathFragments = [];
+  // Random, so that no markup in the input can pass for a placeholder.
+  const placeholderId = nanoid();
+  const protectedHTMLString = String(htmlString).replaceAll(
+    COMMENT_OR_MATH_REGEX,
+    (match, closingMathTag) => {
+      if (!keepMath || !closingMathTag) return match;
+      mathFragments.push(match);
+      return `<span data-math="${placeholderId}:${mathFragments.length - 1}"></span>`;
+    }
+  );
+
+  const minifiedHTMLString = await minifyOrKeep(protectedHTMLString);
+
+  return minifiedHTMLString.replaceAll(
+    new RegExp(`<span data-math="${placeholderId}:(\\d+)"></span>`, 'g'),
+    (match, index) => mathFragments[Number(index)]
+  );
 };
 
 async function generateContainer(
