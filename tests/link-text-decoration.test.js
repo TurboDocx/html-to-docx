@@ -44,6 +44,39 @@ describe('text-decoration: none', () => {
     expect(xml).not.toContain('<w:strike');
   });
 
+  test('keeps the underline of a <u> in the link', async () => {
+    const xml = await xmlOf(
+      '<p><a href="https://a.co" style="text-decoration:none"><u>x</u></a></p>'
+    );
+
+    expect(xml).toMatch(/<w:u w:val="single"/);
+    expect(xml).not.toContain('<w:u w:val="none"/>');
+  });
+
+  test('is read from text-decoration-line too', async () => {
+    await expect(
+      xmlOf('<p><a href="https://a.co" style="text-decoration-line:none">x</a></p>')
+    ).resolves.toContain('<w:u w:val="none"/>');
+  });
+
+  test('is not written on a paragraph, where Word does not allow it', async () => {
+    const xml = await xmlOf('<p style="text-decoration:none">x</p>');
+
+    const [beforeText] = xml.split('</w:pPr>');
+
+    expect(beforeText).toContain('<w:pPr>');
+    expect(beforeText).not.toContain('<w:u ');
+  });
+
+  test('leaves an inherited link colour alone', async () => {
+    const xml = await xmlOf(
+      '<p style="color:#ff0000"><a href="https://a.co" style="color:inherit">x</a></p>'
+    );
+
+    expect(xml).toContain('<w:color w:val="ff0000"/>');
+    expect(xml).not.toContain('<w:color w:val="000000"/>');
+  });
+
   test('changes nothing without browserLayout', async () => {
     const html = '<p><a href="https://a.co" style="text-decoration:none">x</a></p>';
 

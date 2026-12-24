@@ -867,7 +867,10 @@ const modifiedStyleAttributesBuilder = (docxDocumentInstance, vNode, attributes,
     for (const vNodeStyleKey of vNodeStyleKeys) {
       const vNodeStyleValue = vNodeStyle[vNodeStyleKey];
       if (vNodeStyleKey === 'color') {
-        if (!colorlessColors.includes(vNodeStyleValue)) {
+        // browserLayout: these keep the colour of the text around, which is already set.
+        const isInherited =
+          browserLayout && /^(?:inherit|unset|currentcolor)$/i.test(vNodeStyleValue);
+        if (!isInherited && !colorlessColors.includes(vNodeStyleValue)) {
           modifiedAttributes.color = fixupColorCode(vNodeStyleValue);
         }
       } else if (vNodeStyleKey === 'background-color') {
@@ -1119,6 +1122,8 @@ const modifiedStyleAttributesBuilder = (docxDocumentInstance, vNode, attributes,
         const value = fixupTextDecorationLine(vNodeStyleValue);
         if (value !== 'none') {
           modifiedAttributes.textDecoration = { line: value };
+        } else if (browserLayout && !modifiedAttributes.textDecoration?.line) {
+          modifiedAttributes.textDecoration = { line: 'none' };
         }
       } else if (vNodeStyleKey === 'text-decoration-style') {
         modifiedAttributes.textDecoration = { style: vNodeStyleValue, line: 'underline' };
@@ -1377,6 +1382,10 @@ const buildRunProperties = (attributes) => {
     );
     orderedKeys.forEach((key) => {
       const options = {};
+      // A <u> underlines its text even where a link's own underline is switched off.
+      if (key === 'textDecoration' && attributes.u && attributes[key].line === 'none') {
+        return;
+      }
       if (key === 'color' || key === 'backgroundColor' || key === 'highlightColor') {
         options.color = attributes[key];
       }
@@ -2474,6 +2483,8 @@ const buildParagraphProperties = (attributes, docxDocumentInstance) => {
           delete attributes.indentation;
           break;
         case 'textDecoration':
+          // "none" only switches off the underline of a link, which a paragraph does not have.
+          if (attributes[key].line === 'none') break;
           const textDecorationFragment = buildTextDecoration(attributes[key]);
           addChild({ name: 'textDecoration', childFragment: textDecorationFragment });
           // we don't delete attributes.textDecoration so that it could be inherited by children nodes.
