@@ -298,6 +298,8 @@ describe('lists', () => {
     { type: 'lower-alpha', format: 'lowerLetter', text: '%1.' },
     { type: 'lower-alpha-bracket-end', format: 'lowerLetter', text: '%1)' },
     { type: 'upper-alpha', format: 'upperLetter', text: '%1.' },
+    { type: 'upper-alpha-bracket-end', format: 'upperLetter', text: '%1)' },
+    { type: 'decimal-leading-zero', format: 'decimal', text: '%1.' }, // the zero is lost
     { type: 'lower-roman', format: 'lowerRoman', text: '%1.' },
     { type: 'upper-roman', format: 'upperRoman', text: '%1.' },
     { type: 'bogus', format: 'decimal', text: '%1.' },
@@ -308,6 +310,23 @@ describe('lists', () => {
     const [level] = descendants(await part('word/numbering.xml'), 'w:lvl');
     expect(briefs(level, 'w:numFmt')).toStrictEqual([`numFmt[val=${format}]`]);
     expect(briefs(level, 'w:lvlText')).toStrictEqual([`lvlText[val=${text}]`]);
+  });
+});
+
+describe('the font of the check boxes', () => {
+  // The font Word takes when it does not have the first: never the same one.
+  it.each([
+    { checkbox: 'MS Gothic', altName: 'DejaVu Sans' },
+    { checkbox: 'DejaVu Sans', altName: 'Segoe UI Symbol' },
+  ])('$checkbox has $altName behind it', async ({ checkbox, altName }) => {
+    const { part } = await render({
+      html: '<ul data-checklist="true"><li>a</li></ul>',
+      options: { browserLayout: true, symbolFont: { checkbox } },
+    });
+    const font = descendants(await part('word/fontTable.xml'), 'w:font').find(
+      ({ attributes }) => attributes['w:name'] === checkbox
+    );
+    expect(briefs(font, 'w:altName')).toStrictEqual([`altName[val=${altName}]`]);
   });
 });
 
