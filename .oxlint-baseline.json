@@ -1305,7 +1305,6 @@
     },
     {
       "files": [
-        "index.js",
         "scripts/postinstall.js",
         "src/utils/image.js",
         "tests/libreoffice-render.test.js",

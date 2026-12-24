@@ -753,7 +753,6 @@
     "tests/list-multiple-paragraphs.test.js": 5
   },
   "unicorn/prefer-optional-catch-binding": {
-    "index.js": 1,
     "scripts/postinstall.js": 2,
     "src/utils/image.js": 1,
     "tests/libreoffice-render.test.js": 1,
@@ -801,7 +800,7 @@
   "unicorn/prefer-structured-clone": {
     "src/constants.js": 1,
     "src/helpers/render-document-file.js": 1,
-    "src/helpers/xml-builder.js": 9
+    "src/helpers/xml-builder.js": 8
   },
   "unicorn/prefer-ternary": {
     "src/helpers/xml-builder.js": 1,
