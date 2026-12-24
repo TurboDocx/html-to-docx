@@ -756,7 +756,6 @@
     "tests/list-multiple-paragraphs.test.js": 5
   },
   "unicorn/prefer-optional-catch-binding": {
-    "index.js": 1,
     "scripts/postinstall.js": 2,
     "src/utils/image.js": 1,
     "tests/libreoffice-render.test.js": 1,

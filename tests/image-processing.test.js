@@ -620,7 +620,12 @@ describe('Image Processing', () => {
         },
       };
 
-      const result = await processImageSource(mockDocxInstance, vNode, vNode.properties.src, 'TEST');
+      const result = await processImageSource(
+        mockDocxInstance,
+        vNode,
+        vNode.properties.src,
+        'TEST'
+      );
 
       expect(result).not.toBeNull();
       expect(result.base64String).toBe(PNG_1x1_BASE64);
@@ -641,7 +646,12 @@ describe('Image Processing', () => {
         },
       };
 
-      const result = await processImageSource(mockDocxInstance, vNode, vNode.properties.src, 'TEST');
+      const result = await processImageSource(
+        mockDocxInstance,
+        vNode,
+        vNode.properties.src,
+        'TEST'
+      );
 
       expect(result).not.toBeNull();
       expect(result.base64String).toBe(PNG_1x1_BASE64);
@@ -659,7 +669,12 @@ describe('Image Processing', () => {
         },
       };
 
-      const result = await processImageSource(mockDocxInstance, vNode, vNode.properties.src, 'TEST');
+      const result = await processImageSource(
+        mockDocxInstance,
+        vNode,
+        vNode.properties.src,
+        'TEST'
+      );
 
       expect(result).toBeNull();
     });
@@ -678,7 +693,12 @@ describe('Image Processing', () => {
         },
       };
 
-      const result = await processImageSource(mockDocxInstance, vNode, vNode.properties.src, 'TEST');
+      const result = await processImageSource(
+        mockDocxInstance,
+        vNode,
+        vNode.properties.src,
+        'TEST'
+      );
 
       expect(result).toBeNull();
     });
@@ -690,7 +710,12 @@ describe('Image Processing', () => {
         },
       };
 
-      const result = await processImageSource(mockDocxInstance, vNode, vNode.properties.src, 'TEST');
+      const result = await processImageSource(
+        mockDocxInstance,
+        vNode,
+        vNode.properties.src,
+        'TEST'
+      );
 
       expect(result).toBeNull();
     });
@@ -702,7 +727,12 @@ describe('Image Processing', () => {
         },
       };
 
-      const result = await processImageSource(mockDocxInstance, vNode, vNode.properties.src, 'TEST');
+      const result = await processImageSource(
+        mockDocxInstance,
+        vNode,
+        vNode.properties.src,
+        'TEST'
+      );
 
       expect(result).not.toBeNull();
       expect(result.base64String).toBe(JPEG_1x1_BASE64);
@@ -716,7 +746,12 @@ describe('Image Processing', () => {
         },
       };
 
-      const result = await processImageSource(mockDocxInstance, vNode, vNode.properties.src, 'TEST');
+      const result = await processImageSource(
+        mockDocxInstance,
+        vNode,
+        vNode.properties.src,
+        'TEST'
+      );
 
       expect(result).not.toBeNull();
       expect(result.base64String).toBe(GIF_1x1_BASE64);
@@ -927,18 +962,9 @@ describe('Image Processing', () => {
       expect(axios.get).toHaveBeenCalledTimes(3);
 
       // Verify cache was used within document by checking it only downloaded once per unique URL
-      expect(axios.get).toHaveBeenCalledWith(
-        'https://example.com/image1.png',
-        expect.any(Object)
-      );
-      expect(axios.get).toHaveBeenCalledWith(
-        'https://example.com/image2.png',
-        expect.any(Object)
-      );
-      expect(axios.get).toHaveBeenCalledWith(
-        'https://example.com/image3.png',
-        expect.any(Object)
-      );
+      expect(axios.get).toHaveBeenCalledWith('https://example.com/image1.png', expect.any(Object));
+      expect(axios.get).toHaveBeenCalledWith('https://example.com/image2.png', expect.any(Object));
+      expect(axios.get).toHaveBeenCalledWith('https://example.com/image3.png', expect.any(Object));
     });
 
     test('should respect maxCacheSize limit and evict when size exceeded', async () => {
