@@ -18,10 +18,11 @@ const COMMENT_OR_MATH_REGEX = /<!--[\s\S]*?(?:-->|$)|<math(?=[\s>/])[\s\S]*?(?:(
 const MINIFY_OPTIONS = { collapseWhitespace: true, removeComments: true };
 
 // A "<" that opens no tag, closing tag, comment or doctype is text, as in "must be < $5" or "a<b</p>".
-const BARE_LESS_THAN = /<(?!\/?[a-z][\w:.-]*[\s/>]|[!?])/gi;
+// A closing tag cut off at the end of the HTML is still one.
+const BARE_LESS_THAN = /<(?!\/?[a-z][\w:.-]*[\s/>]|\/[a-z][\w:.-]*$|[!?])/gi;
 
 // The minifier throws on HTML that browsers accept. Losing its whitespace cleanup is better than
-// losing the document, so the last resort is the HTML as it was given.
+// losing the document, so the last resort is the HTML without minifying it.
 const minifyOrKeep = async (htmlString) => {
   try {
     return await minify(htmlString, MINIFY_OPTIONS);

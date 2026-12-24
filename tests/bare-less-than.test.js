@@ -45,7 +45,16 @@ describe('an unescaped "<" in text', () => {
     );
 
     expect(text).toContain('before');
+    expect(text).toContain('x < 1');
     expect(text).toContain('after');
+  });
+
+  test.each([
+    ['a closing tag cut off at the end', '<p>Hello</p><p>World</p', 'HelloWorld'],
+    ['a "<" and a closing tag cut off', '<p>x < 1</p><p>y</p', 'x < 1y'],
+    ['a letter after "<" at the end', '<p>x</p>a<b', 'xa<b'],
+  ])('reads %s', async (_name, html, expected) => {
+    await expect(bodyText(await HTMLtoDOCX(html))).resolves.toBe(expected);
   });
 
   test('keeps an equation in the same document', async () => {
@@ -76,6 +85,16 @@ describe('an unescaped "<" in text', () => {
 
     await expect(textOfParts(buffer, /^word\/header\d*\.xml$/)).resolves.toContain('head < 1');
     await expect(textOfParts(buffer, /^word\/footer\d*\.xml$/)).resolves.toContain('foot < 2');
+  });
+
+  test('is kept in the bands of a section', async () => {
+    const buffer = await HTMLtoDOCX(
+      '<p>one</p><div class="page-break" style="page-break-after: always"></div><p>two</p>',
+      '<p>head</p>',
+      { header: true, sections: [{ headerHTML: '<p>section < 4</p>' }] }
+    );
+
+    await expect(textOfParts(buffer, /^word\/header\w*\.xml$/)).resolves.toContain('section < 4');
   });
 
   test('is kept in the first page band', async () => {
