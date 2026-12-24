@@ -378,7 +378,7 @@ function parseHTML(html) {
  */
 function convertHTML(options, html) {
   // Support both (options, html) and (html) signatures
-  let opts = options;
+  let opts = options || {};
   let htmlString = html;
 
   if (typeof options === 'string') {
