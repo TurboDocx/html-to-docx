@@ -279,6 +279,53 @@ describe('Container style inheritance (issue #268)', () => {
     expect(colorOf(runsWithText(figure, 'InFigure')[0])).toBe('FF0000');
   });
 
+  test('a nested list inherits from the container and from the item it sits in', async () => {
+    const xml = await bodyXml(
+      '<div style="font-family: Arial"><ul><li>outer<ul><li>middle<ol><li>inner</li></ol></li></ul></li>' +
+        '<li style="color: #00AA00">green<ul><li>green child</li>' +
+        '<li style="color: #0000FF">blue child</li></ul></li></ul></div>'
+    );
+    ['outer', 'middle', 'inner', 'green child'].forEach((text) => {
+      expect(fontOf(runsWithText(xml, text)[0])).toBe('Arial');
+    });
+    expect(colorOf(runsWithText(xml, 'inner')[0])).toBeNull();
+    expect(colorOf(runsWithText(xml, 'green child')[0])).toBe('00AA00');
+    expect(colorOf(runsWithText(xml, 'blue child')[0])).toBe('0000FF');
+  });
+
+  test('a relative font size in a nested list scales the size of the list it is in', async () => {
+    const xml = await bodyXml(
+      '<ul style="font-size: 20px"><li>outer<ul style="font-size: 2em"><li>inner</li></ul></li></ul>'
+    );
+    expect(sizeOf(runsWithText(xml, 'outer')[0])).toBe('30');
+    expect(sizeOf(runsWithText(xml, 'inner')[0])).toBe('60');
+  });
+
+  test.each(['thead', 'tbody', 'tfoot'])(
+    '<%s> takes the table style and its own wins',
+    async (tag) => {
+      const xml = await bodyXml(
+        `<table style="color: #FF0000; font-family: Arial"><${tag} style="color: #00AA00"><tr><td>cell</td></tr></${tag}></table>`
+      );
+      expect(colorOf(runsWithText(xml, 'cell')[0])).toBe('00AA00');
+      expect(fontOf(runsWithText(xml, 'cell')[0])).toBe('Arial');
+    }
+  );
+
+  test('a normal weight or style on a container leaves bold, italic and headings as they are', async () => {
+    const xml = await bodyXml(
+      '<div style="font-weight: normal; font-style: normal"><b>b</b><strong>strong</strong>' +
+        '<i>i</i><em>em</em><h2>heading</h2></div>'
+    );
+    ['b', 'strong'].forEach((text) => {
+      expect(runsWithText(xml, text)[0]).toContain('<w:b/>');
+    });
+    ['i', 'em'].forEach((text) => {
+      expect(runsWithText(xml, text)[0]).toContain('<w:i/>');
+    });
+    expect(runsWithText(xml, 'heading')[0]).not.toContain('<w:b w:val="0"/>');
+  });
+
   test('changes nothing without browserLayout', async () => {
     const plain = '<div><h1>T</h1>bare<table><tr><td>C</td></tr></table></div>';
     const styled = plain.replace('<div>', '<div style="color: red; font-size: 2em">');

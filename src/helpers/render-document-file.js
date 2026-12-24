@@ -267,6 +267,23 @@ const classifyListItemChildren = (liNode) => {
   return ordered;
 };
 
+// buildList copies a list's styles onto its items' text; this carries them on to the lists inside.
+const cascadeToSublists = ({ listNode, docxDocumentInstance }) => {
+  const cascade = (parentVNode, childVNodes) =>
+    xmlBuilder.cascadeStyles({ parentVNode, childVNodes, docxDocumentInstance });
+
+  cascade(listNode, listNode.children);
+  listNode.children
+    .filter((childVNode) => childVNode.tagName === 'li')
+    .forEach((itemNode) => {
+      const sublists = classifyListItemChildren(itemNode).filter(({ kind }) => kind === 'sublist');
+      cascade(
+        itemNode,
+        sublists.map(({ node }) => node)
+      );
+    });
+};
+
 export const buildList = async (vNode, docxDocumentInstance, xmlFragment) => {
   const listElements = [];
 
@@ -310,6 +327,9 @@ export const buildList = async (vNode, docxDocumentInstance, xmlFragment) => {
     const parentVNodeProperties = tempVNodeObject.node.properties;
     const parentIsList =
       isVNode(tempVNodeObject.node) && ['ul', 'ol'].includes(tempVNodeObject.node.tagName);
+    if (parentIsList) {
+      cascadeToSublists({ listNode: tempVNodeObject.node, docxDocumentInstance });
+    }
     const inheritedStyle = parentIsList
       ? withoutListContainerStyles(parentVNodeProperties?.style)
       : parentVNodeProperties?.style;

@@ -5507,14 +5507,13 @@ const buildTable = async (vNode, attributes, docxDocumentInstance) => {
   const tablePropertiesFragment = buildTableProperties(modifiedAttributes);
   tableFragment.import(tablePropertiesFragment);
 
-  // buildTableRow passes a row's styles on to its cells.
+  // Table to row group to row; buildTableRow passes a row's styles on to its cells.
   if (vNodeHasChildren(vNode)) {
-    cascadeStyles({
-      parentVNode: vNode,
-      childVNodes: vNode.children.flatMap((childVNode) =>
-        ['thead', 'tbody', 'tfoot'].includes(childVNode.tagName) ? childVNode.children : childVNode
-      ),
-      docxDocumentInstance,
+    [
+      vNode,
+      ...vNode.children.filter(({ tagName }) => ['thead', 'tbody', 'tfoot'].includes(tagName)),
+    ].forEach((parentVNode) => {
+      cascadeStyles({ parentVNode, childVNodes: parentVNode.children, docxDocumentInstance });
     });
   }
 

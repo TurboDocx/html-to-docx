@@ -18,15 +18,20 @@ const INHERITED_STYLE_KEYS = [
 
 // Elements whose browser default stylesheet sets one of the inherited
 // properties, so an inherited value must not replace that default: headings
-// get a larger font-size and <pre> gets a monospace font. Their own inline
-// style still applies.
+// are larger and bold, <b> is bold, <em> is italic and <pre> is monospace.
+// Their own inline style still applies.
+const HEADING_DEFAULTS = ['font-size', 'font-weight'];
 const TAG_DEFAULT_STYLE_KEYS = {
-  h1: ['font-size'],
-  h2: ['font-size'],
-  h3: ['font-size'],
-  h4: ['font-size'],
-  h5: ['font-size'],
-  h6: ['font-size'],
+  h1: HEADING_DEFAULTS,
+  h2: HEADING_DEFAULTS,
+  h3: HEADING_DEFAULTS,
+  h4: HEADING_DEFAULTS,
+  h5: HEADING_DEFAULTS,
+  h6: HEADING_DEFAULTS,
+  b: ['font-weight'],
+  strong: ['font-weight'],
+  i: ['font-style'],
+  em: ['font-style'],
   pre: ['font-family'],
 };
 
