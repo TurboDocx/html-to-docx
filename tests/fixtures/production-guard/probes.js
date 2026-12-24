@@ -89,6 +89,8 @@ const text = {
     '<p><u>a</u><span style="text-decoration:underline wavy #ff0000">b</span><span style="text-decoration:underline line-through">c</span></p>',
   paragraphMargins:
     '<p style="margin:10px 20px">a</p><p style="margin:1px 2px 3px 4px">b</p><h2 style="margin-top:12pt;margin-bottom:0">c</h2><p style="margin:auto">d</p>',
+  textIndents:
+    '<p style="text-indent:40px">a</p><p style="text-indent:-2em;margin-left:2em">b</p><div style="font-size:20pt;text-indent:1em"><p style="font-size:10pt">c</p><h1>d</h1></div>',
   paragraphBorders:
     '<p style="border:1px solid #336699">a</p><h2 style="border-bottom:2pt dashed red;border-left:thick double">b</h2><p style="border:1px solid;border-top:none">c</p>',
   paragraphMark:

@@ -199,6 +199,20 @@ const intendedDifferences = [
     ],
     ...inTwoSections({ text: '"&lt;/div&gt;&lt;p&gt;Last section&lt;/p&gt;"' }),
   },
+  {
+    reason: 'With browserLayout, text-indent indents the first line of a paragraph (#140)',
+    cases: ['browserLayout: textIndents'],
+    part: 'word/document.xml',
+    from: /(?<=<w:spacing [^>]*>\n)(?=(?: {8}<w:rPr>\n(?: {10}<.*\n)*)? {6}<w:r>\n(?: {8,}<.*\n)* {10}"([acd])"\n)/g,
+    to: (_, text) => {
+      const indent = {
+        a: 'w:firstLine="600"',
+        c: 'w:firstLine="400"',
+        d: 'w:firstLine="400"',
+      }[text];
+      return `        <w:ind ${indent}>\n`;
+    },
+  },
 ];
 
 export default intendedDifferences;
