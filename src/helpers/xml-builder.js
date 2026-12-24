@@ -7,7 +7,7 @@
 import { fragment } from 'xmlbuilder2';
 import colorNames from 'color-name';
 import { cloneDeep } from 'lodash';
-import { isVNode, isVText } from '../vdom/index';
+import { VNode, isVNode, isVText } from '../vdom/index';
 import { parseDataUrl, downloadAndCacheImage, buildImage, measureImage } from '../utils/image';
 
 import namespaces from '../namespaces';
@@ -870,6 +870,76 @@ const parseParagraphBorder = (borderString) => {
     size: Math.min(96, Math.max(2, Math.round(size))),
     spacing: paragraphBorderSpacing,
     color,
+  };
+};
+
+// The line of an <hr>, as a paragraph border side, or null when its styles hide it. A browser
+// draws an empty box: a bar when it has a height and a background, else its top or bottom border,
+// which is a gray line of 1px unless the styles say otherwise.
+const horizontalRuleLine = (style) => {
+  const height = borderWidthToEighthPoints(String(style.height).trim());
+  const fill = [style['background-color'], style.background].find(
+    (color) => color && !colorlessColors.includes(color) && isColorCode(color)
+  );
+  if (height > 0 && fill) {
+    return parseParagraphBorder(`${height / 8}pt solid ${fill}`);
+  }
+
+  // Later tokens win in parseParagraphBorder, so a longhand is added after what it overrides.
+  const color = style.color || 'gray';
+  const borders = { top: `1px solid ${color}`, bottom: `1px solid ${color}` };
+  Object.entries(style).forEach(([property, value]) => {
+    const [name, side, longhand] =
+      property.match(/^border(?:-(top|bottom))?(-(?:width|style|color))?$/) || [];
+    if (!name) return;
+    // The longhands of the whole border take a value per side: top, right, bottom, left.
+    const values = String(value).match(/[^\s(]+(?:\([^)]*\))?/g) || [];
+    const perSide = longhand && !side;
+    const bySide = { top: perSide ? values[0] : value, bottom: perSide ? values[2] : value };
+    (side ? [side] : ['top', 'bottom']).forEach((key) => {
+      const added = bySide[key] || values[0];
+      borders[key] = longhand ? `${borders[key]} ${added}` : `${color} ${added}`;
+    });
+  });
+  return parseParagraphBorder(borders.top) || parseParagraphBorder(borders.bottom);
+};
+
+// What buildParagraph draws an <hr> as: an empty paragraph, 1pt high, with the line as its bottom
+// border. Its other styles have no text to act on, apart from the margins and the page breaks.
+const horizontalRuleParagraph = ({ vNode, attributes, docxDocumentInstance }) => {
+  const style = (vNode.properties && vNode.properties.style) || {};
+  const { lineHeight, lineRule, ...paragraphAttributes } = attributes || {};
+  const border = horizontalRuleLine(style);
+  // Word joins paragraphs with equal borders into one box and draws their line once. No other
+  // paragraph has its border at this distance, and the one between two rules keeps both.
+  const line = border && { ...border, spacing: 0 };
+  const fontSize =
+    resolveFontSize({
+      fontSizeString: style['font-size'],
+      docxDocumentInstance,
+      inheritedFontSize: paragraphAttributes.fontSize,
+    }) ||
+    paragraphAttributes.fontSize ||
+    docxDocumentInstance.fontSize;
+  // The marker of a list item takes the size of the paragraph it is in.
+  const { numbering, checklist, isContinuation } = paragraphAttributes;
+  const hasMarker = (numbering || checklist) && !isContinuation;
+  const halfAnEm = `${fontSize / 4}pt`;
+  const kept = Object.entries(style).filter(([property]) => /^(margin|page-break)/.test(property));
+
+  return {
+    vNode: new VNode('p', {
+      style: {
+        'margin-top': halfAnEm,
+        'margin-bottom': halfAnEm,
+        ...(hasMarker ? {} : { 'font-size': '1pt' }),
+        ...Object.fromEntries(kept),
+      },
+    }),
+    attributes: {
+      ...paragraphAttributes,
+      ...(line && { paragraphBorders: { bottom: line, between: line } }),
+    },
   };
 };
 
@@ -2375,7 +2445,7 @@ const buildHorizontalAlignment = (horizontalAlignment) => {
     .up();
 };
 
-// Builds <w:pBdr> from { top, left, bottom, right } sides of
+// Builds <w:pBdr> from { top, left, bottom, right, between } sides of
 // { size, spacing, color, stroke }. Without arguments it emits the white
 // padding borders used for shaded block paragraphs.
 const buildParagraphBorder = (borders = paragraphBordersObject) => {
@@ -2385,7 +2455,7 @@ const buildParagraphBorder = (borders = paragraphBordersObject) => {
   );
   const bordersObject = cloneDeep(borders);
 
-  paragraphBorderSides.forEach((borderName) => {
+  [...paragraphBorderSides, 'between'].forEach((borderName) => {
     if (bordersObject[borderName]) {
       const { size, spacing, color, stroke } = bordersObject[borderName];
 
@@ -3020,6 +3090,10 @@ const paragraphMarkFormatting = [
 ];
 
 const buildParagraph = async (vNode, attributes, docxDocumentInstance) => {
+  if (isVNode(vNode) && vNode.tagName === 'hr' && layoutOf(docxDocumentInstance).browserLayout) {
+    const rule = horizontalRuleParagraph({ vNode, attributes, docxDocumentInstance });
+    return buildParagraph(rule.vNode, rule.attributes, docxDocumentInstance);
+  }
   const paragraphFragment = fragment({ namespaceAlias: { w: namespaces.w } }).ele('@w', 'p');
   const modifiedAttributes = modifiedStyleAttributesBuilder(
     docxDocumentInstance,

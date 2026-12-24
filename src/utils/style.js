@@ -19,7 +19,7 @@ const INHERITED_STYLE_KEYS = [
 
 // Elements whose browser default stylesheet sets one of the inherited
 // properties, so an inherited value must not replace that default: headings
-// are larger and bold, <b> is bold, <em> is italic and <pre> is monospace.
+// are larger and bold, <b> is bold, <em> is italic, <pre> is monospace and <hr> is gray.
 // Their own inline style still applies.
 const HEADING_DEFAULTS = ['font-size', 'font-weight'];
 const TAG_DEFAULT_STYLE_KEYS = {
@@ -34,6 +34,7 @@ const TAG_DEFAULT_STYLE_KEYS = {
   i: ['font-style'],
   em: ['font-style'],
   pre: ['font-family'],
+  hr: ['color'],
 };
 
 // The subset of `style` that descendants inherit, or null if there is none.

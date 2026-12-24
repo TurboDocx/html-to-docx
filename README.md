@@ -435,6 +435,7 @@ Full examples can be found under `example/`, including a complete
 By default the converter writes what 1.23.3 wrote. Pass `browserLayout: true` to lay the document out the way a browser renders the HTML instead, which is what you want when the HTML comes from an editor or a page whose look must survive the export. With it on:
 
 - paragraph `margin-top` / `margin-bottom`, CSS `line-height`, `em` / `rem` font sizes, `font-weight` below 600 as not bold, `font-style: italic`, paragraph borders, tab characters (see below) and line breaks inside `<pre>`;
+- `<hr>` as a horizontal line (see below);
 - table cell `padding`, table `margin-left` indent, `table-layout: fixed`, `<thead>` rows repeated at the top of every page, and `data-no-spacing-after`;
 - floating tables and pictures, picture crop, border and transparency, and alt text on the drawing itself (see below);
 - text styles (`color`, `font-*`, `line-height`, `text-align`, `text-shadow`, `text-transform`) set on a container such as `<div>`, `<section>` or `<table>` are inherited by its content;
@@ -542,6 +543,12 @@ With `browserLayout: true`, on paragraph-level elements (`<p>`, `<h1>`–`<h6>`,
 ```html
 <h2 style="margin-top: 24px; margin-bottom: 8px; border-bottom: 1px solid #1f4e79">Summary</h2>
 <p style="line-height: 22.5px; margin-bottom: 12px">Body text</p>
+```
+
+An `<hr>` becomes an empty paragraph with a border: a gray line of 1px, as in a browser. Its `border` (or `border-top` / `border-bottom`), `color`, `margin` and page breaks are read, and so are `height` with a `background-color` for a solid bar. The line always spans the text width: `width` is not read. Without `browserLayout`, an `<hr>` draws nothing.
+
+```html
+<hr style="border: 0; border-top: 2px dashed #1f4e79; margin: 20px 0">
 ```
 
 ### Text
