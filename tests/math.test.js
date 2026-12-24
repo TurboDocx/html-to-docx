@@ -13,13 +13,9 @@ const MATHML_NS = 'xmlns="http://www.w3.org/1998/Math/MathML"';
  * @returns {string} OMML markup
  */
 const stubConverter = (mathml) => {
-  const text = mathml
-    .replaceAll(/<[^>]+>/g, '')
-    .replaceAll('&lt;', '<')
-    .replaceAll('&gt;', '>')
-    .replaceAll('&amp;', '&');
-  const escaped = text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-  return `<m:oMath><m:r><m:t>${escaped}</m:t></m:r></m:oMath>`;
+  // The text between tags is already escaped, so it goes into <m:t> as it is.
+  const text = Array.from(mathml.matchAll(/>([^<]+)/g), ([, content]) => content).join('');
+  return `<m:oMath><m:r><m:t>${text}</m:t></m:r></m:oMath>`;
 };
 
 const convert = async (htmlString, converter = stubConverter, options = {}) => {
