@@ -1,5 +1,5 @@
 export const escapeXml = (str) => {
-  return str.toString()
+  return String(str)
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')

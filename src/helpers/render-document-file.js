@@ -273,16 +273,25 @@ const cascadeToSublists = ({ listNode, docxDocumentInstance }) => {
   const cascade = (parentVNode, childVNodes) =>
     xmlBuilder.cascadeStyles({ parentVNode, childVNodes, docxDocumentInstance });
 
+  const items = listNode.children.filter((childVNode) => childVNode.tagName === 'li');
+  const plainItems = items.filter((itemNode) => !itemNode.properties?.style);
   cascade(listNode, listNode.children);
-  listNode.children
-    .filter((childVNode) => childVNode.tagName === 'li')
+  // An item's own style replaces the list's in buildList. A style it only inherited must not.
+  plainItems
+    .filter((itemNode) => itemNode.properties?.style)
     .forEach((itemNode) => {
-      const sublists = classifyListItemChildren(itemNode).filter(({ kind }) => kind === 'sublist');
-      cascade(
-        itemNode,
-        sublists.map(({ node }) => node)
-      );
+      itemNode.properties.style = {
+        ...withoutListContainerStyles(listNode.properties.style),
+        ...itemNode.properties.style,
+      };
     });
+  items.forEach((itemNode) => {
+    const sublists = classifyListItemChildren(itemNode).filter(({ kind }) => kind === 'sublist');
+    cascade(
+      itemNode,
+      sublists.map(({ node }) => node)
+    );
+  });
 };
 
 export const buildList = async ({ vNode, docxDocumentInstance, xmlFragment, tableDepth = 0 }) => {

@@ -110,7 +110,10 @@ function generateXMLString(xmlString, direction) {
     xmlDocumentString.root().import(rtlStyle);
   }
 
-  return xmlDocumentString.toString({ prettyPrint: true });
+  // xmlbuilder2 does not decode the entities of the XML it parses, and escapes their `&` again.
+  return xmlDocumentString
+    .toString({ prettyPrint: true })
+    .replaceAll(/&amp;(?:(amp|lt|gt|quot)|apos);/g, (_, name) => (name ? `&${name};` : "'"));
 }
 
 async function generateSectionXML(vTree, type = 'header') {
@@ -513,7 +516,7 @@ class DocxDocument {
   }
 
   generateCoreXML() {
-    // Already serialized XML: running it through generateXMLString would escape its entities again.
+    // Already serialized XML, so it needs no generateXMLString.
     return generateCoreXML(
       this.title,
       this.subject,
