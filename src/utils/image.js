@@ -4,6 +4,7 @@ import mimeTypes from 'mime-types';
 // http/https/zlib/iconv-lite — out of the bundle; we only ever probe Buffers.
 import sizeOf from 'probe-image-size/sync';
 
+import { downloadOptions } from './private-network';
 import { isValidUrl } from './url';
 import * as xmlBuilder from '../helpers/xml-builder';
 import {
@@ -278,12 +279,21 @@ export async function convertSVGtoPNG(svgInput, options = {}) {
  * @param {string} url - The URL of the image to download
  * @param {number} timeout - Timeout in milliseconds (default: 5000)
  * @param {number} maxSize - Maximum allowed size in bytes (default: 10MB)
+ * @param {boolean} allowPrivateNetwork - Allow addresses on this machine and private networks
  * @returns {Promise<string>} Base64 string of the image
- * @throws {Error} On timeout, network errors, HTTP errors, or validation failures
+ * @throws {Error} On timeout, network errors, HTTP errors, validation failures, or an address
+ *   that may not be requested (`isRefusedAddress`)
  */
-export async function downloadImageToBase64(url, timeout = 5000, maxSize = 10 * 1024 * 1024) {
+// eslint-disable-next-line max-params
+export async function downloadImageToBase64(
+  url,
+  timeout = 5000,
+  maxSize = 10 * 1024 * 1024,
+  allowPrivateNetwork = false
+) {
   try {
     const response = await axios.get(url, {
+      ...downloadOptions({ url, allowPrivateNetwork }),
       responseType: 'arraybuffer',
       timeout, // timeout in milliseconds
       maxContentLength: maxSize, // max size in bytes (10MB default)
@@ -306,7 +316,11 @@ export async function downloadImageToBase64(url, timeout = 5000, maxSize = 10 * 
 
     return base64;
   } catch (error) {
-    if (error.code === 'ECONNABORTED') {
+    // axios wraps an error raised while connecting.
+    const refused = [error, error.cause].find((candidate) => candidate?.isRefusedAddress);
+    if (refused) {
+      throw refused;
+    } else if (error.code === 'ECONNABORTED') {
       throw new Error(`Request timeout after ${timeout}ms`);
     } else if (error.response) {
       throw new Error(`HTTP ${error.response.status}: ${error.response.statusText}`);
@@ -329,6 +343,11 @@ const logVerbose = (verboseLogging, message, ...args) => {
     console.log(message, ...args);
   }
 };
+
+const isPrivateNetworkAllowed = (docxDocumentInstance, options) =>
+  options.allowPrivateNetwork ??
+  docxDocumentInstance.imageProcessing?.allowPrivateNetwork ??
+  defaultDocumentOptions.imageProcessing.allowPrivateNetwork;
 
 /**
  * Downloads and caches an image with retry logic and exponential backoff.
@@ -367,9 +386,11 @@ export const downloadAndCacheImage = async (docxDocumentInstance, imageSource, o
   // Download and cache the image with retry mechanism
   let base64String = null;
   let lastError = null;
+  let attempts = 0;
 
   // eslint-disable-next-line no-await-in-loop
   for (let attempt = 1; attempt <= maxRetries; attempt += 1) {
+    attempts = attempt;
     if (docxDocumentInstance._retryStats) {
       docxDocumentInstance._retryStats.totalAttempts += 1;
     }
@@ -392,7 +413,12 @@ export const downloadAndCacheImage = async (docxDocumentInstance, imageSource, o
       );
 
       // eslint-disable-next-line no-await-in-loop
-      base64String = await downloadImageToBase64(imageSource, timeoutMs, maxSizeBytes);
+      base64String = await downloadImageToBase64(
+        imageSource,
+        timeoutMs,
+        maxSizeBytes,
+        isPrivateNetworkAllowed(docxDocumentInstance, options)
+      );
       if (base64String) {
         if (attempt > 1 && docxDocumentInstance._retryStats) {
           docxDocumentInstance._retryStats.successAfterRetry += 1;
@@ -406,6 +432,10 @@ export const downloadAndCacheImage = async (docxDocumentInstance, imageSource, o
         verboseLogging,
         `[RETRY] Attempt ${attempt}/${maxRetries} failed for ${imageSource}: ${error.message}`
       );
+
+      if (error.isRefusedAddress) {
+        break;
+      }
 
       // Add delay before retry (exponential backoff: 500ms, 1000ms, etc.)
       if (attempt < maxRetries) {
@@ -440,7 +470,7 @@ export const downloadAndCacheImage = async (docxDocumentInstance, imageSource, o
   }
   // eslint-disable-next-line no-console
   console.error(
-    `[ERROR] downloadAndCacheImage: Failed to convert URL to base64 after ${maxRetries} attempts: ${
+    `[ERROR] downloadAndCacheImage: Failed to convert URL to base64 after ${attempts} attempts: ${
       lastError?.message || 'Unknown error'
     } - will skip duplicates in this document`
   );

@@ -108,7 +108,7 @@ describeRender('LibreOffice render', () => {
         '<tr><td style="padding: 12px; background-color: #00FF00">padded and shaded</td></tr>' +
         '</table>';
 
-      const buffer = await HTMLtoDOCX(body, header, { header: true }, null);
+      const buffer = await HTMLtoDOCX(body, header, { header: true, browserLayout: true }, null);
       const docxPath = path.join(workDir, 'render-check.docx');
       fs.writeFileSync(docxPath, buffer);
 
