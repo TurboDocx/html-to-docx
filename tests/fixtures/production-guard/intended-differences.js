@@ -102,13 +102,6 @@ const intendedDifferences = [
     to: '$1<w:r>\n$1  $2',
   },
   {
-    reason: 'With browserLayout, a text decoration ends with its element (#288)',
-    cases: preformattedExamples.cases,
-    part: 'word/document.xml',
-    from: /^ {10}<w:strike w:val="true">\n {10}<w:u w:color="ff0000" w:val="single">\n(?= {8}<w:t xml:space="preserve">\n {10}"oustide every tag"\n)/gm,
-    to: '          <w:u w:color="ffa500" w:val="single">\n',
-  },
-  {
     reason: 'With browserLayout, a newline in <pre> is a line break (#274)',
     cases: ['browserLayout: preformatted'],
     part: 'word/document.xml',
