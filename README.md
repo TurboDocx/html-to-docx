@@ -445,10 +445,13 @@ Full examples can be found under `example/`, including a complete
     - `maxTimeout` <?[Number]> maximum timeout in milliseconds. Defaults to `30000` (30 seconds).
     - `minImageSize` <?[Number]> minimum image size in bytes. Defaults to `1024` (1KB).
     - `maxCacheSize` <?[Number]> maximum total cache size in bytes (LRU cache limit to prevent OOM). Defaults to `20971520` (20MB).
+    - `allowPrivateNetwork` <?[Boolean]> allow image URLs on this machine and private networks (localhost, `10.x`, `192.168.x`, cloud metadata services). Defaults to `false`: such images are left out. Set it only for HTML you trust. Browsers ignore it.
     - `maxCacheEntries` <?[Number]> maximum number of unique images in cache (LRU eviction). Defaults to `100`.
     - `svgHandling` <?[String]> strategy for handling SVG images. Defaults to `'convert'`. Options:
       - `'convert'` - Converts SVG to PNG for maximum compatibility with all Word versions (requires `sharp` package)
       - `'native'` - Embeds SVG natively for Office 2019+ (preserves vector quality)
+  - `math` <?[Object]>
+    - `converter` <?[Function]> `(mathml: string, context: { display: boolean }) => string | Promise<string>` converts one MathML equation to OMML (must return markup starting with `<m:oMath>` or `<m:oMathPara>`). MathML support is off without it. See [Math (MathML) Support](#math-mathml-support).
 - `footerHTMLString` <[String]> clean html string equivalent of footer. Defaults to `<p></p>` if footer flag is `true`.
 
 ### Returns
@@ -462,7 +465,9 @@ By default the converter writes what 1.23.3 wrote. Pass `browserLayout: true` to
 - paragraph `margin-top` / `margin-bottom`, CSS `line-height`, `em` / `rem` font sizes, `font-weight` below 600 as not bold, `font-style: italic`, paragraph borders, tab characters (see below) and line breaks inside `<pre>`;
 - table cell `padding`, table `margin-left` indent, `table-layout: fixed`, `<thead>` rows repeated at the top of every page, and `data-no-spacing-after`;
 - floating tables and pictures, picture crop, border and transparency, and alt text on the drawing itself (see below);
+- text styles (`color`, `font-*`, `line-height`, `text-align`, `text-shadow`, `text-transform`) set on a container such as `<div>`, `<section>` or `<table>` are inherited by its content;
 - `decimal-leading-zero`, `data-suffix`, `data-numbering="outline"`, `data-bullet`, Arial bullets for `disc` / `circle` / `square`, and checklists (`<ul data-checklist="true">`);
+- a CSS `font-family` also sets the font of Chinese, Japanese and Korean text (without it that text keeps the document font);
 - `data-shape` and `data-field` markers;
 - each paragraph's mark carrying its own run properties, so a line is as tall in Word as in the browser.
 
@@ -788,6 +793,47 @@ const docx = await HTMLtoDOCX(htmlString, null, {
 ```
 
 For more RTL examples, check `example/react-example/src/example-rtl.js`.
+
+## Math (MathML) Support
+
+With a `math.converter`, `<math>` elements are exported as **native Word equations** (OMML), editable in Word's equation editor. Without one, MathML is not supported and the output does not change. Inline equations stay in the flow of their paragraph; `display="block"` equations become centered equation paragraphs (`<m:oMathPara>`). Equations work inside paragraphs, inline formatting (`<strong>`, `<span>`, `<a>`…), lists, table cells and right-to-left text.
+
+Word does not read MathML, so each equation has to be converted to OMML. No converter is bundled with this package: you choose one and pass it as `math.converter`. For example with [`mathml2omml`](https://www.npmjs.com/package/mathml2omml):
+
+```bash
+npm install mathml2omml
+```
+
+```javascript
+import HTMLtoDOCX from '@turbodocx/html-to-docx';
+import { mml2omml } from 'mathml2omml';
+
+const htmlString = `
+  <p>The roots of <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>a</mi><msup><mi>x</mi><mn>2</mn></msup><mo>+</mo><mi>b</mi><mi>x</mi><mo>+</mo><mi>c</mi></math> are:</p>
+  <math xmlns="http://www.w3.org/1998/Math/MathML" display="block">
+    <mi>x</mi><mo>=</mo>
+    <mfrac>
+      <mrow><mo>-</mo><mi>b</mi><mo>±</mo><msqrt><msup><mi>b</mi><mn>2</mn></msup><mo>-</mo><mn>4</mn><mi>a</mi><mi>c</mi></msqrt></mrow>
+      <mrow><mn>2</mn><mi>a</mi></mrow>
+    </mfrac>
+  </math>
+`;
+
+const docx = await HTMLtoDOCX(htmlString, null, {
+  math: {
+    converter: (mathml) => mml2omml(mathml),
+  },
+});
+```
+
+How the converter is called:
+
+- It receives one `<math>` element serialized as XML, with the MathML namespace, entities decoded and HTML-only attributes (`class`, `style`, `data-*`…) removed, plus `{ display }` (`true` for `display="block"`).
+- It may return a string or a Promise. The output is normalized: missing namespace declarations are added, raw `<`/`>`/`&` inside `<m:t>` are escaped, and inline output is wrapped in `<m:oMathPara>` for display equations.
+- If it throws, or returns something that is not well-formed OMML, the equation falls back to its plain text content and a warning is logged.
+- KaTeX writes each equation twice by default, as MathML and as HTML. Render with `output: 'mathml'` so that it appears once.
+
+> **Note:** the license of the converter you pick applies to your application. `mathml2omml` is LGPL-3.0, which is why it is not a dependency of this package.
 
 ## Font Compatibility
 
