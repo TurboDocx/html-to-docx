@@ -4076,6 +4076,8 @@ const columnSpanOf = (cellVNode) => {
   return colSpan ? parseInt(colSpan) : 1;
 };
 
+const BORDER_STYLE_KEY = /^border(-(left|right|top|bottom))?(-(width|style|color))?$/;
+
 // How wide a cell is: the grid columns it covers, from `start`.
 const gridSpanWidth = ({ attributes, start, span }) => {
   const widths = attributes.tableGridColumnWidths;
@@ -4188,7 +4190,8 @@ const buildTableCell = async (
       // if rowSpan is happening, then there must be some border properties.
       const spanObject = { rowSpan: vNode.properties.rowSpan - 1, colSpan: 0 };
       const { style } = vNode.properties;
-      const styleKeys = style ? Object.keys(style) : [];
+      // Only its borders carry over to the cells below; the rest would be copied for every row.
+      const styleKeys = Object.keys(style || {}).filter((key) => BORDER_STYLE_KEY.test(key));
       for (const styleKey of styleKeys) {
         // separately set the properties for 4 directions in case shorthands are given
         // as we use directional properties indiviually to generate border
@@ -4648,7 +4651,7 @@ const buildRowSpanCell = (
     if (spanObject.rowSpan - 1 === 0) {
       rowSpanMap.delete(columnIndex.index);
     } else {
-      const updatedSpanObject = cloneDeep(spanObject);
+      const updatedSpanObject = { ...spanObject };
       rowSpanMap.set(columnIndex.index, updatedSpanObject);
       updatedSpanObject.rowSpan = spanObject.rowSpan - 1;
       updatedSpanObject.colSpan = spanObject.colSpan || 0;
@@ -4900,11 +4903,6 @@ const buildTableRow = async (
   return tableRowFragment;
 };
 
-const buildTableGridCol = (gridWidth) =>
-  fragment({ namespaceAlias: { w: namespaces.w } })
-    .ele('@w', 'gridCol')
-    .att('@w', 'w', String(gridWidth));
-
 const buildTableGrid = (vNode, attributes) => {
   const tableGridFragment = fragment({ namespaceAlias: { w: namespaces.w } }).ele('@w', 'tblGrid');
   if (vNodeHasChildren(vNode)) {
@@ -4914,8 +4912,10 @@ const buildTableGrid = (vNode, attributes) => {
     const known = Array.isArray(widths) && widths.length === gridColumns.length;
 
     for (let index = 0; index < gridColumns.length; index++) {
-      const tableGridColFragment = buildTableGridCol(known ? widths[index] : gridWidth);
-      tableGridFragment.import(tableGridColFragment);
+      tableGridFragment
+        .ele('@w', 'gridCol')
+        .att('@w', 'w', String(known ? widths[index] : gridWidth))
+        .up();
     }
   }
   tableGridFragment.up();
@@ -4932,8 +4932,10 @@ const buildTableGridFromTableRow = (vNode, attributes) => {
     const known = Array.isArray(widths) && widths.length === numberOfGridColumns;
 
     for (let index = 0; index < numberOfGridColumns; index++) {
-      const tableGridColFragment = buildTableGridCol(known ? widths[index] : gridWidth);
-      tableGridFragment.import(tableGridColFragment);
+      tableGridFragment
+        .ele('@w', 'gridCol')
+        .att('@w', 'w', String(known ? widths[index] : gridWidth))
+        .up();
     }
   }
   tableGridFragment.up();
@@ -5194,14 +5196,20 @@ const limitSpans = (tableVNode) => {
 
   rows.flat().forEach((cellVNode) => limitColumnSpan(cellVNode, MAX_TABLE_COLUMNS));
 
-  const gridColumns = Math.min(tableGridColumnCountOf(tableVNode), MAX_TABLE_COLUMNS);
+  // Both limits grow with the cells the HTML holds: a little HTML must not make a huge document.
+  const cellCount = rows.flat().length;
+  const gridColumns = Math.min(
+    tableGridColumnCountOf(tableVNode),
+    MAX_TABLE_COLUMNS,
+    200 + 8 * cellCount
+  );
   let columnLimit = Math.max(SAFE_TABLE_COLUMNS, gridColumns);
   rows.forEach((cells) => {
     columnLimit = Math.max(columnLimit, cells.length);
   });
 
   // Counted over the whole table, so a wide heading may merge its cells over a few rows.
-  let cellsToFill = SAFE_TABLE_COLUMNS * rows.length;
+  let cellsToFill = Math.min(SAFE_TABLE_COLUMNS * rows.length, 1000 + 8 * cellCount);
 
   rows.forEach((cells) => {
     let spare = columnLimit - cells.length;

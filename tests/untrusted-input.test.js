@@ -125,16 +125,16 @@ describe('untrusted HTML', () => {
       const { xml } = await convert(
         '<table><tr><td style="column-span: all">a</td><td style="column-span: 999999">b</td></tr></table>'
       );
-      expect(spansOf(xml)).toStrictEqual(['1', '999']);
+      expect(spansOf(xml)).toStrictEqual(['1', '215']);
     });
 
-    test('a span and a row stop at the 1000 columns HTML allows', async () => {
+    test('a row stops at the columns its table has cells for', async () => {
       const { xml } = await convert(
         `<table><tr>${'<td colspan="999999">a</td>'.repeat(20)}</tr></table>`
       );
       const total = spansOf(xml).reduce((sum, span) => sum + Number(span), 0);
-      expect(total).toBe(1000);
-      expect(countOf(xml, 'w:gridCol ')).toBe(1000);
+      expect(total).toBe(200 + 8 * 20);
+      expect(countOf(xml, 'w:gridCol ')).toBe(200 + 8 * 20);
     });
 
     test('every section of the table is limited', async () => {
@@ -142,7 +142,14 @@ describe('untrusted HTML', () => {
       const { xml } = await convert(
         `<table><thead>${wide}</thead><tbody>${wide}</tbody><tfoot>${wide}</tfoot></table>`
       );
-      expect(spansOf(xml)).toStrictEqual(['1000', '1000', '1000']);
+      expect(spansOf(xml)).toStrictEqual(['224', '224', '224']);
+    });
+
+    test('a table stops at the 1000 columns HTML allows', async () => {
+      const { xml } = await convert(
+        `<table><tr>${'<td colspan="999999">a</td>'.repeat(120)}</tr></table>`
+      );
+      expect(countOf(xml, 'w:gridCol ')).toBe(1000);
     });
 
     // Word refuses a row that reaches far past the columns the first row set up.
@@ -215,11 +222,41 @@ describe('untrusted HTML', () => {
       }
     );
 
+    test('a few cells cannot fill a long table', async () => {
+      const { xml } = await convert(
+        `<table><tr>${'<td rowspan="65535">a</td>'.repeat(63)}</tr>${'<tr><td>b</td></tr>'.repeat(
+          300
+        )}</table>`
+      );
+      const written = 63 + 300;
+      expect(countOf(xml, 'w:tc>')).toBeLessThanOrEqual(written + 1000 + 8 * written);
+      expect(textOf(xml)).toHaveLength(written);
+    });
+
+    test('a long table grouped by several columns keeps every row span', async () => {
+      const group = `<tr>${'<td rowspan="50">g</td>'.repeat(
+        6
+      )}<td>a</td></tr>${'<tr><td>a</td></tr>'.repeat(49)}`;
+      const { xml } = await convert(`<table>${group.repeat(6)}</table>`);
+      expect(countOf(xml, 'w:vMerge w:val="restart"')).toBe(36);
+      expect(countOf(xml, 'w:tc>')).toBe(300 * 7);
+    });
+
+    test('a style cannot set how far a cell reaches', async () => {
+      const { xml } = await convert(
+        `<table><tr><td rowspan="2" style="rowSpan: 9; colSpan: 9; border: 1px solid red">a</td><td>b</td></tr>${'<tr><td>c</td></tr>'.repeat(
+          5
+        )}</table>`
+      );
+      expect(countOf(xml, 'w:vMerge w:val="continue"')).toBe(1);
+      expect(spansOf(xml)).toStrictEqual(['0']);
+    });
+
     test('a limited span and a rowspan agree on their columns', async () => {
       const { xml } = await convert(
         `<table><tr><td colspan="999999" rowspan="2">a</td><td>b</td></tr><tr><td>c</td></tr></table>`
       );
-      expect(spansOf(xml)).toStrictEqual(['999', '999']);
+      expect(spansOf(xml)).toStrictEqual(['223', '223']);
       expect(textOf(xml)).toStrictEqual(['a', 'b', 'c']);
     });
   });
