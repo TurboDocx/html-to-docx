@@ -61,16 +61,24 @@ const fontsOf = ({ odt, text }) => {
     new RegExp(`<style:style style:name="${span[1]}" style:family="text">.*?</style:style>`, 's')
   );
 
-  // A style names a font declaration, which holds the font's real name.
-  const fontIn = (attribute) => {
-    const name = style.match(new RegExp(`${attribute}="([^"]+)"`));
-    if (!name) return undefined;
-    const face = odt.match(
-      new RegExp(`<style:font-face style:name="${name[1]}" svg:font-family="([^"]+)"`)
-    );
-    return face[1].replaceAll(/&apos;|'/g, '');
+  const valueOf = (attribute) => style.match(new RegExp(` ${attribute}="([^"]+)"`))?.[1];
+
+  // A style names a font declaration, which holds the font's real name, or since LibreOffice 26 the
+  // font itself.
+  const fontIn = ({ declared, family }) => {
+    const name = valueOf(declared);
+    const face =
+      name &&
+      odt.match(new RegExp(`<style:font-face style:name="${name}" svg:font-family="([^"]+)"`));
+    return (face ? face[1] : valueOf(family))?.replaceAll(/&apos;|'/g, '');
   };
-  return { eastAsian: fontIn('style:font-name-asian'), latin: fontIn('style:font-name') };
+  return {
+    eastAsian: fontIn({
+      declared: 'style:font-name-asian',
+      family: 'style:font-family-asian',
+    }),
+    latin: fontIn({ declared: 'style:font-name', family: 'fo:font-family' }),
+  };
 };
 
 describeRender('East Asian fonts in LibreOffice', () => {

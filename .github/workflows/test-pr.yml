@@ -6,12 +6,12 @@ name: Test Pull Request
 on:
   pull_request:
     branches:
-      - main      # Run tests on PRs targeting main branch
-      - develop   # Run tests on PRs targeting develop branch
+      - main # Run tests on PRs targeting main branch
+      - develop # Run tests on PRs targeting develop branch
   push:
     branches:
-      - main      # Run tests on direct pushes to main
-      - develop   # Run tests on direct pushes to develop
+      - main # Run tests on direct pushes to main
+      - develop # Run tests on direct pushes to develop
 
 jobs:
   test:
@@ -26,11 +26,95 @@ jobs:
           node-version: 24
 
       - name: Install dependencies
-        run: npm ci  # Clean install to ensure reproducible builds
+        run: npm ci # Clean install to ensure reproducible builds
 
       - name: Run all tests
-        # Runs: unit tests (Jest), integration tests, heading styles examples, and TypeScript tests
+        # Runs: Jest once, with coverage (fails under the thresholds in jest.config.js), then the Node,
+        # heading styles and TypeScript examples on the build
         run: npm run test:all
+
+  regression-guard:
+    # Every document has to come out as the release npm's `latest` tag names writes it, unless
+    # tests/fixtures/production-guard/intended-differences.js says otherwise. The release is looked up
+    # and installed when the job runs; the job fails when that does not work.
+    name: Regression guard (latest npm release)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Compare with the latest release
+        run: npm run test:production
+
+  stale-intended-differences:
+    # Fails when that list names a difference the latest release already has. Publishing a release does
+    # that to every pull request at once, so it is not part of the guard: it says to clean up the list,
+    # not that the pull request broke something. Do not make it a required check.
+    name: Stale intended differences (cleanup, not a regression)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Look for entries to delete
+        run: npm run test:production:stale
+
+  render:
+    # The suites that draw a document with LibreOffice and look at the page. They skip themselves
+    # everywhere else, so this is the one place they run.
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install LibreOffice and Ghostscript
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libreoffice-writer libreoffice-math ghostscript
+          # The suites skip without them: fail here instead.
+          soffice --version
+          gs --version
+
+      - name: Render documents
+        run: npx jest libreoffice
+        env:
+          RENDER_TESTS: '1'
 
   lint:
     runs-on: ubuntu-latest

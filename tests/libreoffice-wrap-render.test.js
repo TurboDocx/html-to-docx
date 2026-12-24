@@ -130,7 +130,7 @@ describeRender('LibreOffice render: pictures and tables against their text', () 
       `<table align="right" data-wrap="right" data-wrap-gap="12" data-no-spacing-after="true" style="width: 200px; table-layout: fixed"><tr><td style="background-color: #00FF00; height: 60px">Fee</td></tr></table>` +
       `<p>${TEXT}</p>`;
     const docxPath = path.join(workDir, 'wrap.docx');
-    fs.writeFileSync(docxPath, await HTMLtoDOCX(body));
+    fs.writeFileSync(docxPath, await HTMLtoDOCX(body, null, { browserLayout: true }));
     execFileSync(
       'soffice',
       [

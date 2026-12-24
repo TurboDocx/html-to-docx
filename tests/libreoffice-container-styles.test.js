@@ -68,7 +68,8 @@ const lookOf = ({ odt, text }) => {
     new RegExp(`<style:style style:name="${span[1]}" style:family="text">.*?</style:style>`, 's')
   );
   const attributes = {
-    font: 'style:font-name',
+    // The name of a declared font, or since LibreOffice 26 its family.
+    font: '(?:style:font-name|fo:font-family)',
     color: 'fo:color',
     size: 'fo:font-size',
     weight: 'fo:font-weight',
@@ -76,7 +77,10 @@ const lookOf = ({ odt, text }) => {
   };
   return Object.fromEntries(
     Object.entries(attributes)
-      .map(([name, attribute]) => [name, style.match(new RegExp(` ${attribute}="([^"]+)"`))?.[1]])
+      .map(([name, attribute]) => [
+        name,
+        style.match(new RegExp(` ${attribute}="([^"]+)"`))?.[1].replaceAll('&apos;', ''),
+      ])
       .filter(([, value]) => value !== undefined)
   );
 };

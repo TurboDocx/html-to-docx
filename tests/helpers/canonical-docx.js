@@ -16,14 +16,19 @@ import { create } from 'xmlbuilder2';
  *   - indentation-only text dropped, but text inside `w:t`, `w:instrText` and `w:delText` kept
  *     exactly, since a lost space there is a real change.
  * `docProps/core.xml` (creation timestamps) is left out; other parts are compared byte for byte.
+ *
+ * With `strict`, for two releases that already share those fixes (tests/production), only prefixes,
+ * attribute order and indentation are forgiven: child order, every grid column, the place of
+ * `w:sectPr`, each `w:lineRule` and `docProps/core.xml` all count.
  */
 
-const PREFIXES = {
+export const PREFIXES = {
   'http://schemas.openxmlformats.org/wordprocessingml/2006/main': 'w',
   'http://schemas.openxmlformats.org/drawingml/2006/main': 'a',
   'http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing': 'wp',
   'http://schemas.openxmlformats.org/drawingml/2006/picture': 'pic',
   'http://schemas.openxmlformats.org/officeDocument/2006/relationships': 'r',
+  'http://schemas.openxmlformats.org/officeDocument/2006/math': 'm',
   'http://schemas.openxmlformats.org/package/2006/relationships': 'rel',
   'http://schemas.openxmlformats.org/package/2006/content-types': 'ct',
   'http://schemas.microsoft.com/office/word/2010/wordprocessingShape': 'wps',
@@ -31,6 +36,9 @@ const PREFIXES = {
   'urn:schemas-microsoft-com:vml': 'v',
   'urn:schemas-microsoft-com:office:office': 'o',
   'http://www.w3.org/XML/1998/namespace': 'xml',
+  'http://schemas.openxmlformats.org/package/2006/metadata/core-properties': 'cp',
+  'http://purl.org/dc/elements/1.1/': 'dc',
+  'http://purl.org/dc/terms/': 'dcterms',
 };
 const XMLNS = 'http://www.w3.org/2000/xmlns/';
 const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
@@ -101,21 +109,23 @@ const orderedChildren = ({ node, children, dropLateGrids }) => {
   return dropLateGrids && node.localName === 'tbl' ? withoutLateGrids(children) : children;
 };
 
-const serializeElement = ({ node, indent, dropLateGrids, serialize }) => {
+const serializeElement = ({ node, indent, dropLateGrids, strict, serialize }) => {
   if (node.nodeType === 3 || node.nodeType === 4) return serializeText(node, indent);
   if (node.nodeType !== 1) return '';
-  if (node.localName === 'tblGrid' && node.namespaceURI === W) return serializeGrid(node, indent);
+  if (!strict && node.localName === 'tblGrid' && node.namespaceURI === W) {
+    return serializeGrid(node, indent);
+  }
 
   const attributes = [...node.attributes]
     .filter((attribute) => !isNamespaceDeclaration(attribute))
-    .filter((attribute) => !isStrayLineRule(node, attribute))
+    .filter((attribute) => strict || !isStrayLineRule(node, attribute))
     .map((attribute) => `${attributeName(attribute)}=${JSON.stringify(attribute.value)}`)
     .toSorted();
 
   const children = [...node.childNodes];
-  const ordered = orderedChildren({ node, children, dropLateGrids });
+  const ordered = strict ? children : orderedChildren({ node, children, dropLateGrids });
   const inner = ordered.map((child) => serialize(child, `${indent}  `));
-  const body = SORTED_CHILDREN.has(node.localName) ? inner.toSorted() : inner;
+  const body = !strict && SORTED_CHILDREN.has(node.localName) ? inner.toSorted() : inner;
 
   const attributeText = attributes.length > 0 ? ` ${attributes.join(' ')}` : '';
   return `${indent}<${qualified(node.namespaceURI, node.localName)}${attributeText}>\n${body.join(
@@ -123,10 +133,10 @@ const serializeElement = ({ node, indent, dropLateGrids, serialize }) => {
   )}`;
 };
 
-const serializeNode = ({ node, indent, dropLateGrids }) => {
+const serializeNode = ({ node, indent, dropLateGrids, strict }) => {
   const serialize = (child, childIndent) =>
-    serializeNode({ node: child, indent: childIndent, dropLateGrids });
-  return serializeElement({ node, indent, dropLateGrids, serialize });
+    serializeNode({ node: child, indent: childIndent, dropLateGrids, strict });
+  return serializeElement({ node, indent, dropLateGrids, strict, serialize });
 };
 
 /**
@@ -135,14 +145,15 @@ const serializeNode = ({ node, indent, dropLateGrids }) => {
  * @param {object} params The part and how to read it.
  * @param {string} params.xml The part's XML.
  * @param {boolean} [params.dropLateGrids] Forgive 1.23.3's second table grid (1.23.3's side only).
+ * @param {boolean} [params.strict] Forgive only prefixes, attribute order and indentation.
  * @returns {string} One node per line, in canonical order.
  */
-export const canonicalXml = ({ xml, dropLateGrids = false }) =>
-  serializeNode({ node: create(xml).root().node, indent: '', dropLateGrids });
+export const canonicalXml = ({ xml, dropLateGrids = false, strict = false }) =>
+  serializeNode({ node: create(xml).root().node, indent: '', dropLateGrids, strict });
 
-const canonicalPart = async ({ name, file, dropLateGrids }) => {
+const canonicalPart = async ({ name, file, dropLateGrids, strict }) => {
   if (/\.(xml|rels)$/.test(name)) {
-    return canonicalXml({ xml: await file.async('string'), dropLateGrids });
+    return canonicalXml({ xml: await file.async('string'), dropLateGrids, strict });
   }
   return `base64:${await file.async('base64')}`;
 };
@@ -153,47 +164,54 @@ const canonicalPart = async ({ name, file, dropLateGrids }) => {
  * @param {object} params The package and how to read it.
  * @param {Buffer|Blob} params.buffer The DOCX package.
  * @param {boolean} [params.dropLateGrids] Forgive 1.23.3's second table grid (1.23.3's side only).
+ * @param {boolean} [params.strict] Forgive only prefixes, attribute order and indentation, and
+ *   include `docProps/core.xml`.
  * @returns {Promise<Record<string, string>>} Part name to canonical content.
  */
-export const canonicalDocx = async ({ buffer, dropLateGrids = false }) => {
+export const canonicalDocx = async ({ buffer, dropLateGrids = false, strict = false }) => {
   const zip = await JSZip.loadAsync(buffer);
   const names = Object.keys(zip.files)
-    .filter((name) => !zip.files[name].dir && !SKIPPED_PARTS.has(name))
+    .filter((name) => !zip.files[name].dir && (strict || !SKIPPED_PARTS.has(name)))
     .toSorted();
   const contents = await Promise.all(
-    names.map((name) => canonicalPart({ name, file: zip.files[name], dropLateGrids }))
+    names.map((name) => canonicalPart({ name, file: zip.files[name], dropLateGrids, strict }))
   );
   return Object.fromEntries(names.map((name, index) => [name, contents[index]]));
 };
 
-const firstDifference = (expected, actual) => {
+const firstDifference = ({ expected, actual, release }) => {
   const a = expected.split('\n');
   const b = actual.split('\n');
   const mismatch = a.findIndex((text, index) => text !== b[index]);
   const line = mismatch === -1 ? Math.min(a.length, b.length) : mismatch;
   const window = (lines) => lines.slice(Math.max(0, line - 2), line + 4).join('\n');
-  return `first difference at line ${line + 1}\n--- 1.23.3\n${window(a)}\n+++ this branch\n${window(
-    b
-  )}`;
+  return `first difference at line ${line + 1}\n--- ${release}\n${window(
+    a
+  )}\n+++ this branch\n${window(b)}`;
 };
 
-const describePart = (name, expected, actual) => {
+const describePart = ({ name, expected, actual, release }) => {
   if (!(name in expected)) return `${name}: only in this branch`;
   if (!(name in actual)) return `${name}: missing from this branch`;
   if (expected[name] !== actual[name])
-    return `${name}: ${firstDifference(expected[name], actual[name])}`;
+    return `${name}: ${firstDifference({
+      expected: expected[name],
+      actual: actual[name],
+      release,
+    })}`;
   return null;
 };
 
 /**
  * The parts that differ between two canonical packages, each with its first differing lines.
  *
- * @param {Record<string, string>} expected The 1.23.3 package, from canonicalDocx.
+ * @param {Record<string, string>} expected The release's package, from canonicalDocx.
  * @param {Record<string, string>} actual This branch's package, from canonicalDocx.
+ * @param {string} [release] The release to name in the report.
  * @returns {string[]} One entry per differing part; empty when the packages match.
  */
-export const differences = (expected, actual) =>
+export const differences = (expected, actual, release = '1.23.3') =>
   [...new Set([...Object.keys(expected), ...Object.keys(actual)])]
     .toSorted()
-    .map((name) => describePart(name, expected, actual))
+    .map((name) => describePart({ name, expected, actual, release }))
     .filter(Boolean);
