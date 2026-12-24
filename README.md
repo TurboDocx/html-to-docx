@@ -1,4 +1,4 @@
-[![TurboDocx](./banner.png)](https://www.turbodocx.com)
+[![TurboDocx HTML to DOCX](./banner.png)](https://www.turbodocx.com)
 
 @turbodocx/html-to-docx
 ====================
