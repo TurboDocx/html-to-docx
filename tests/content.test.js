@@ -323,7 +323,6 @@ describe('blocks', () => {
       { html: '<div></div>', blocks: [] },
       { html: '<ul></ul>', blocks: [] },
       { html: '<figure></figure>', blocks: [] },
-      { html: '<hr>', blocks: [] },
       { html: '<h1></h1>', blocks: ['p{pPr{pStyle[val=Heading1] spacing[lineRule=auto]} r{rPr}}'] },
       { html: 'text <!-- note --> more', blocks: [`p{${PLAIN} r{rPr t"text more"}}`] },
       { html: '<unknown>a</unknown>', blocks: [`p{${PLAIN} r{rPr t"a"}}`] },

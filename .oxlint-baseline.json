@@ -1213,14 +1213,6 @@
     },
     {
       "files": [
-        "index.js"
-      ],
-      "rules": {
-        "unicorn/prefer-global-this": "off"
-      }
-    },
-    {
-      "files": [
         "src/docx-document.js",
         "src/helpers/xml-builder.js",
         "src/utils/svg.js"
