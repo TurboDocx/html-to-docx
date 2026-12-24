@@ -5181,10 +5181,21 @@ const limitColumnSpan = (cellVNode, limit) => {
   return span;
 };
 
+// What the spans of one document may still add to it, over all its tables: real tables stay far
+// below this, and a little HTML cannot make a huge document. Every cell the HTML holds adds to it.
+const spanAllowances = new WeakMap();
+const spanAllowanceOf = ({ owner, cellCount }) => {
+  const allowance = spanAllowances.get(owner) || { columns: 20_000, cells: 20_000 };
+  allowance.columns += 8 * cellCount;
+  allowance.cells += 8 * cellCount;
+  spanAllowances.set(owner, allowance);
+  return allowance;
+};
+
 // Rewrites the column spans that are not a count of columns, or that reach past the columns the
 // table has, and drops the row spans that would fill more cells than the table can sensibly hold.
 // Written back to the cells, so everything that reads a span agrees on it.
-const limitSpans = (tableVNode) => {
+const limitSpans = (tableVNode, docxDocumentInstance) => {
   if (!vNodeHasChildren(tableVNode)) {
     return;
   }
@@ -5196,20 +5207,23 @@ const limitSpans = (tableVNode) => {
 
   rows.flat().forEach((cellVNode) => limitColumnSpan(cellVNode, MAX_TABLE_COLUMNS));
 
-  // Both limits grow with the cells the HTML holds: a little HTML must not make a huge document.
-  const cellCount = rows.flat().length;
+  const allowance = spanAllowanceOf({
+    owner: docxDocumentInstance || tableVNode,
+    cellCount: rows.flat().length,
+  });
   const gridColumns = Math.min(
     tableGridColumnCountOf(tableVNode),
     MAX_TABLE_COLUMNS,
-    200 + 8 * cellCount
+    SAFE_TABLE_COLUMNS + allowance.columns
   );
+  allowance.columns -= Math.max(0, gridColumns - SAFE_TABLE_COLUMNS);
   let columnLimit = Math.max(SAFE_TABLE_COLUMNS, gridColumns);
   rows.forEach((cells) => {
     columnLimit = Math.max(columnLimit, cells.length);
   });
 
   // Counted over the whole table, so a wide heading may merge its cells over a few rows.
-  let cellsToFill = Math.min(SAFE_TABLE_COLUMNS * rows.length, 1000 + 8 * cellCount);
+  let cellsToFill = SAFE_TABLE_COLUMNS * rows.length;
 
   rows.forEach((cells) => {
     let spare = columnLimit - cells.length;
@@ -5223,10 +5237,11 @@ const limitSpans = (tableVNode) => {
           Number.isInteger(rowsBelow) && rowsBelow > 0
             ? Math.min(rowsBelow, rows.length)
             : rows.length;
-        if (filled > cellsToFill) {
+        if (filled > Math.min(cellsToFill, allowance.cells)) {
           delete cellVNode.properties.rowSpan;
         } else {
           cellsToFill -= filled;
+          allowance.cells -= filled;
         }
       }
     });
@@ -5289,7 +5304,7 @@ const tableGridColumnWidthsOf = ({ tableVNode, tableWidth, isFixedLayout }) => {
 };
 
 const buildTable = async (vNode, attributes, docxDocumentInstance) => {
-  limitSpans(vNode);
+  limitSpans(vNode, docxDocumentInstance);
   const tableFragment = fragment({ namespaceAlias: { w: namespaces.w } }).ele('@w', 'tbl');
   const modifiedAttributes = { ...attributes };
   const exactPixelBorders = docxDocumentInstance.browserLayout;

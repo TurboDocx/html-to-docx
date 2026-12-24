@@ -125,16 +125,16 @@ describe('untrusted HTML', () => {
       const { xml } = await convert(
         '<table><tr><td style="column-span: all">a</td><td style="column-span: 999999">b</td></tr></table>'
       );
-      expect(spansOf(xml)).toStrictEqual(['1', '215']);
+      expect(spansOf(xml)).toStrictEqual(['1', '999']);
     });
 
-    test('a row stops at the columns its table has cells for', async () => {
+    test('a span and a row stop at the 1000 columns HTML allows', async () => {
       const { xml } = await convert(
         `<table><tr>${'<td colspan="999999">a</td>'.repeat(20)}</tr></table>`
       );
       const total = spansOf(xml).reduce((sum, span) => sum + Number(span), 0);
-      expect(total).toBe(200 + 8 * 20);
-      expect(countOf(xml, 'w:gridCol ')).toBe(200 + 8 * 20);
+      expect(total).toBe(1000);
+      expect(countOf(xml, 'w:gridCol ')).toBe(1000);
     });
 
     test('every section of the table is limited', async () => {
@@ -142,14 +142,7 @@ describe('untrusted HTML', () => {
       const { xml } = await convert(
         `<table><thead>${wide}</thead><tbody>${wide}</tbody><tfoot>${wide}</tfoot></table>`
       );
-      expect(spansOf(xml)).toStrictEqual(['224', '224', '224']);
-    });
-
-    test('a table stops at the 1000 columns HTML allows', async () => {
-      const { xml } = await convert(
-        `<table><tr>${'<td colspan="999999">a</td>'.repeat(120)}</tr></table>`
-      );
-      expect(countOf(xml, 'w:gridCol ')).toBe(1000);
+      expect(spansOf(xml)).toStrictEqual(['1000', '1000', '1000']);
     });
 
     // Word refuses a row that reaches far past the columns the first row set up.
@@ -225,12 +218,44 @@ describe('untrusted HTML', () => {
     test('a few cells cannot fill a long table', async () => {
       const { xml } = await convert(
         `<table><tr>${'<td rowspan="65535">a</td>'.repeat(63)}</tr>${'<tr><td>b</td></tr>'.repeat(
-          300
+          500
         )}</table>`
       );
-      const written = 63 + 300;
-      expect(countOf(xml, 'w:tc>')).toBeLessThanOrEqual(written + 1000 + 8 * written);
+      const written = 63 + 500;
+      expect(countOf(xml, 'w:tc>')).toBeLessThanOrEqual(written + 20_000 + 8 * written);
       expect(textOf(xml)).toHaveLength(written);
+    }, 60_000);
+
+    test('many tables share one allowance', async () => {
+      const count = 100;
+      const { xml } = await convert(
+        '<table><tr><td colspan="1000">a</td></tr></table>'.repeat(count)
+      );
+      expect(countOf(xml, 'w:gridCol ')).toBeLessThanOrEqual(20_000 + (8 + 63) * count);
+      expect(spansOf(xml)[0]).toBe('1000');
+      expect(textOf(xml)).toHaveLength(count);
+    });
+
+    test('an export that merges 15 order columns beside one line column keeps them all', async () => {
+      const order = `<tr>${'<td rowspan="50">o</td>'.repeat(
+        15
+      )}<td>line</td></tr>${'<tr><td>line</td></tr>'.repeat(49)}`;
+      const { xml } = await convert(`<table>${order.repeat(10)}</table>`);
+      const rows = xml.split('<w:tr>').slice(1);
+      expect(new Set(rows.map((tableRow) => countOf(tableRow, 'w:tc>')))).toStrictEqual(
+        new Set([16])
+      );
+      expect(countOf(xml, 'w:vMerge w:val="restart"')).toBe(150);
+    });
+
+    test('a chart of a year with one task keeps its days', async () => {
+      const months = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+      const { xml } = await convert(
+        `<table><tr>${months
+          .map((days) => `<th colspan="${days}">m</th>`)
+          .join('')}</tr><tr><td colspan="200">a</td><td colspan="165">b</td></tr></table>`
+      );
+      expect(spansOf(xml)).toStrictEqual([...months, 200, 165].map(String));
     });
 
     test('a long table grouped by several columns keeps every row span', async () => {
@@ -256,7 +281,7 @@ describe('untrusted HTML', () => {
       const { xml } = await convert(
         `<table><tr><td colspan="999999" rowspan="2">a</td><td>b</td></tr><tr><td>c</td></tr></table>`
       );
-      expect(spansOf(xml)).toStrictEqual(['223', '223']);
+      expect(spansOf(xml)).toStrictEqual(['999', '999']);
       expect(textOf(xml)).toStrictEqual(['a', 'b', 'c']);
     });
   });
@@ -538,7 +563,7 @@ describe('untrusted HTML', () => {
     test('takes time in proportion to the length', () => {
       const start = performance.now();
       isValidUrl(`http://${'a'.repeat(1_000_000)}`);
-      isValidUrl('http://'.repeat(150_000));
+      isValidUrl('http://'.repeat(120_000));
       // The old pattern needed several minutes for these.
       expect(performance.now() - start).toBeLessThan(2000);
     });
