@@ -19,9 +19,10 @@ const PNG = Buffer.from(
 );
 
 const requests = [];
+let redirectTo;
 const server = http.createServer((request, response) => {
   requests.push(request.headers.host.split(':')[0]);
-  const to = new URL(request.url, 'http://localhost').searchParams.get('to');
+  const to = request.url === '/a.png' ? redirectTo : undefined;
   response.writeHead(to ? 302 : 200, to ? { location: to } : {});
   response.end(to ? undefined : PNG);
 });
@@ -41,17 +42,20 @@ http.Agent.prototype.createConnection = function connect(options, ...rest) {
 const CASES = [
   { src: 'http://public.example/a.png', loads: true, reaches: ['public.example'] },
   {
-    src: 'http://public.example/a.png?to=http://other.example/b.png',
+    src: 'http://public.example/a.png',
+    to: 'http://other.example/b.png',
     loads: true,
     reaches: ['public.example', 'other.example'],
   },
   {
-    src: `http://public.example/a.png?to=http://127.0.0.1:${port}/b.png`,
+    src: 'http://public.example/a.png',
+    to: `http://127.0.0.1:${port}/b.png`,
     loads: false,
     reaches: ['public.example'],
   },
   {
-    src: `http://public.example/a.png?to=http://localhost:${port}/b.png`,
+    src: 'http://public.example/a.png',
+    to: `http://localhost:${port}/b.png`,
     loads: false,
     reaches: ['public.example'],
   },
@@ -80,15 +84,16 @@ for (const file of ['html-to-docx.umd.js', 'html-to-docx.esm.js']) {
   const path = `../dist/${file}`;
   const loaded = file.includes('esm') ? await import(path) : require(path);
   const HTMLtoDOCX = loaded.default ?? loaded;
-  for (const { src, allowPrivateNetwork, wrap = 'span', loads, reaches } of CASES) {
+  for (const { src, to, allowPrivateNetwork, wrap = 'span', loads, reaches } of CASES) {
     requests.length = 0;
+    redirectTo = to;
     const docx = await HTMLtoDOCX(`<p><${wrap}>text<img src="${src}"></${wrap}></p>`, null, {
       imageProcessing: { maxRetries: 1, allowPrivateNetwork },
     });
     const zip = await JSZip.loadAsync(docx);
     const xml = await zip.file('word/document.xml').async('string');
-    assert.deepEqual(requests, reaches, `${file}: requests made for ${src}`);
-    assert.equal(xml.includes('<w:drawing'), loads, `${file}: image from ${src}`);
+    assert.deepEqual(requests, reaches, `${file}: requests made for ${src} (to ${to})`);
+    assert.equal(xml.includes('<w:drawing'), loads, `${file}: image from ${src} (to ${to})`);
   }
 }
 Object.assign(console, { error, warn });
