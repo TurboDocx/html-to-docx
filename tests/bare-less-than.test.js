@@ -106,3 +106,24 @@ describe('an unescaped "<" in text', () => {
     await expect(textOfParts(buffer, /^word\/header\w*\.xml$/)).resolves.toContain('first < 3');
   });
 });
+
+describe('markup inside a malformed tag', () => {
+  const PICTURE =
+    'src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="';
+
+  // As a browser, the parser reads these as one tag up to its last ">": the picture is not one.
+  test.each([
+    `<x"y title='><img ${PICTURE}>'>z`,
+    `<x"y <img ${PICTURE}>z`,
+    `<x"y<img ${PICTURE}>z`,
+    `<b</p title='><img ${PICTURE}>'>z`,
+    `</x"y <img ${PICTURE}>z`,
+    `</5 <img ${PICTURE}>z`,
+    `<x"y title=<img/${PICTURE}>z`,
+  ])('is not drawn: %s', async (html) => {
+    const zip = await JSZip.loadAsync(await HTMLtoDOCX(`<p>ok</p>${html}`));
+    const xml = await zip.file('word/document.xml').async('string');
+    expect(xml).toContain('ok');
+    expect(xml).not.toContain('<w:drawing');
+  });
+});
