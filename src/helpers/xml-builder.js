@@ -500,7 +500,7 @@ const resolveFontSize = ({ fontSizeString, docxDocumentInstance, inheritedFontSi
   const value = String(fontSizeString).trim().toLowerCase();
 
   let resolvedFontSize;
-  const emMatch = value.match(/^(\d*\.?\d+)(r?em)$/);
+  const emMatch = value.match(/^(\d+(?:\.\d+)?|\.\d+)(r?em)$/);
   if (emMatch) {
     resolvedFontSize =
       Number(emMatch[1]) * (emMatch[2] === 'rem' ? documentFontSize : baseFontSize);
@@ -812,7 +812,7 @@ const borderWidthToEighthPoints = (token) => {
   if (Object.prototype.hasOwnProperty.call(borderWidthKeywords, token)) {
     return borderWidthKeywords[token] * 6;
   }
-  const match = token.match(/^(\d*\.?\d+)(px|pt|cm|in)?$/);
+  const match = token.match(/^(\d+(?:\.\d+)?|\.\d+)(px|pt|cm|in)?$/);
   if (!match || (!match[2] && Number(match[1]) !== 0)) {
     return undefined;
   }

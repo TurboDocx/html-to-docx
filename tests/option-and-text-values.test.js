@@ -63,13 +63,15 @@ describe('characters XML does not allow', () => {
 });
 
 describe('long values', () => {
-  const LONG = 60_000;
+  const LONG = 200_000;
 
   test.each([
     ['spaces in a style', `<p style="text-align:${' '.repeat(LONG)}x">t</p>`],
     ['spaces in text', `<p>a${' '.repeat(LONG)}b</p>`],
     ['digits in a font size', `<p><span style="font-size:${'1'.repeat(LONG)}x">t</span></p>`],
     ['digits in a line height', `<p style="line-height:${'1'.repeat(LONG)}x">t</p>`],
+    ['digits in a border', `<p style="border:${'1'.repeat(LONG)}x solid">t</p>`],
+    ['digits in an indent', `<p style="text-indent:${'1'.repeat(LONG)}x">t</p>`],
     ['digits in a margin', `<p style="margin-left:${'1'.repeat(LONG)}x">t</p>`],
   ])('%s are read quickly', async (_, html) => {
     const start = performance.now();

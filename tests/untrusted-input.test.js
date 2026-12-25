@@ -413,13 +413,15 @@ describe('untrusted HTML', () => {
       let server;
       let port;
       let requests;
+      let redirects;
 
       beforeEach(async () => {
         requests = [];
+        redirects = {};
         server = http.createServer((request, response) => {
           requests.push(request.url);
-          if (request.url.startsWith('http://redirect.example')) {
-            response.writeHead(302, { location: new URL(request.url).searchParams.get('to') });
+          if (request.url in redirects) {
+            response.writeHead(302, { location: redirects[request.url] });
             response.end();
             return;
           }
@@ -495,14 +497,16 @@ describe('untrusted HTML', () => {
       test('a redirect to a private address is not followed', async () => {
         // Through a proxy, so that the first, public, address needs no network.
         process.env.http_proxy = `http://localhost:${port}`;
-        const first = 'http://redirect.example/a.png?to=http://169.254.169.254/latest/meta.data';
+        const first = 'http://redirect.example/a.png';
+        redirects[first] = 'http://169.254.169.254/latest/meta.data';
         await expect(downloadImageToBase64(first)).rejects.toThrow('private network');
         expect(requests).toStrictEqual([first]);
       });
 
       test('a redirect to a public address is followed, through the configured proxy', async () => {
         process.env.http_proxy = `http://localhost:${port}`;
-        const first = 'http://redirect.example/a.png?to=http://images.example/b.png';
+        const first = 'http://redirect.example/a.png';
+        redirects[first] = 'http://images.example/b.png';
         await expect(downloadImageToBase64(first)).resolves.toBe(PNG_FIXTURE.toString('base64'));
         expect(requests).toStrictEqual([first, 'http://images.example/b.png']);
       });
