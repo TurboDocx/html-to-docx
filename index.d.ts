@@ -137,8 +137,8 @@ declare namespace HTMLtoDOCX {
          * Embedded `<style>` tags in the HTML are honored too once this option
          * is given; an empty string turns on just those. A declaration whose
          * value cannot be read (`var()`, `calc()`, `inherit`, an unknown
-         * colour) is ignored, and a stylesheet that costs more than 20,000
-         * steps per node of the HTML is left out. At-rules and external
+         * colour) is ignored, and a stylesheet that costs too much to
+         * apply is left out. At-rules and external
          * `<link>` stylesheets are not supported.
          */
         css?: string;
