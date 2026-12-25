@@ -1,4 +1,4 @@
-[![TurboDocx](./banner.png)](https://www.turbodocx.com)
+[![TurboDocx HTML to DOCX](./banner.png)](https://www.turbodocx.com)
 
 @turbodocx/html-to-docx
 ====================
@@ -403,6 +403,7 @@ Full examples can be found under `example/`, including a complete
     - `keepNext` <?[Boolean]> keep with next paragraph. Defaults to `true`
     - `outlineLevel` <?[Number]> outline level (0-5)
   - `decodeUnicode` <?[Boolean]> flag to enable unicode decoding of header, body and footer. Defaults to `false`.
+  - `css` <?[String]> a CSS stylesheet applied to the content, header, and footer HTML. Selectors (type, class, id, descendant, grouped, etc.) are resolved by specificity and folded into each element's style; an element's own inline `style` wins over all but `!important`. Embedded `<style>` tags in the HTML are honored too once this option is given; `css: ''` turns on just those. A stylesheet that costs too much to apply is left out. See [CSS Stylesheet Support](#css-stylesheet-support). Defaults to `null`.
   - `lang` <?[String]> language localization code for spell checker to work properly. Defaults to `en-US`.
   - `direction` <?[String]> text direction for RTL (right-to-left) languages. Set to `'rtl'` for Arabic, Hebrew, etc. Defaults to `'ltr'`.
   - `preProcessing` <?[Object]>
@@ -430,6 +431,105 @@ Full examples can be found under `example/`, including a complete
 
 <[Promise]<[Buffer]|[Blob]>>
 
+## CSS Stylesheet Support
+
+Instead of putting a `style="..."` attribute on every element, you can attach a
+CSS stylesheet via the `css` document option. Selectors are matched against your
+HTML and resolved into the document, so you can style by tag, class, or id and
+keep your markup clean.
+
+```js
+const HTMLtoDOCX = require('@turbodocx/html-to-docx');
+
+const html = `
+  <h1 class="title">Quarterly Report</h1>
+  <p class="lead">Styled entirely from the stylesheet.</p>
+  <p>A regular paragraph.</p>
+  <p class="lead" style="color: #006600;">Inline color wins here.</p>
+`;
+
+const css = `
+  h1, h2        { text-align: center; }
+  .title        { color: #1a3c7a; font-size: 28pt; }
+  p             { color: #222222; font-size: 12pt; }
+  .lead         { color: #1a73e8; font-size: 14pt; }
+`;
+
+const buffer = await HTMLtoDOCX(html, null, { css });
+```
+
+How it resolves:
+
+- **Selectors:** type (`p`), class (`.lead`), id (`#intro`), descendant
+  (`div span`), and grouped (`h1, h2`) selectors are supported.
+- **Specificity & cascade:** rules are applied by specificity
+  (id > class/attribute > type), with source order breaking ties. What is inside
+  `:not()` or `:is()` does not count.
+- **Inline wins:** an element's own inline `style` attribute overrides a
+  matching stylesheet rule, so existing inline styles keep working unchanged.
+  Only a stylesheet declaration marked `!important` beats it, and beats more
+  specific rules.
+- **Shorthands:** a later `margin`, `padding`, `border`, `background` or
+  `text-decoration` replaces the earlier longhands it covers, so `margin: 0`
+  undoes an earlier `margin-left`, whether it comes from a later rule or from
+  the inline style. Inside one inline style the order still does not matter, as
+  before.
+- **Values that cannot be read:** a stylesheet declaration is ignored, as a
+  browser ignores what it does not know, when its value uses `var()`, `calc()`,
+  `min()`, `max()`, `clamp()` or `env()`, is `inherit`, `initial`, `unset` or
+  `revert`, or is a `color`, `background-color` or `background` this library
+  cannot read as a colour (`currentColor`, `url(...)`, a gradient). An earlier
+  readable declaration then stays in effect. `background: none` removes the
+  background set by an earlier rule. Custom properties (`--name`) are ignored.
+  Inline styles are read as before.
+- **Colors** can be a name, hex, `rgb()` or `hsl()`, also with an alpha. A
+  document has no transparency, so a color with an alpha is mixed with white. Of
+  a `background`, only the color is used.
+- **Text stays readable:** a text color is chosen for the background behind it,
+  but this library does not write every background: not one it cannot read, nor
+  that of a `<div>`, `<section>` or `<table>`. Where text could not be read
+  without it, such as white text on white paper, its color is left out, or
+  replaced by black or white. Text that the stylesheet itself hides, such as
+  white text without a background, stays hidden.
+- **`:root`** is the `<html>` element; in a fragment without one it matches
+  nothing.
+- **Embedded `<style>` tags:** with the `css` option, `<style>` blocks inside
+  your HTML are honored and removed from the output (those for another medium,
+  such as `media="print"`, are only removed). Pass `css: ''` to use just those.
+  Without the option their text is written into the document as before.
+- **Inheritance:** a rule on a container reaches the paragraphs inside it only
+  with `browserLayout: true`, as for inline styles.
+- **Applies everywhere:** the stylesheet is applied to the content, header, and
+  footer HTML.
+- **Supported properties:** any CSS property this library already understands
+  from inline styles (color, `text-align`, `font-size`, `font-family`,
+  width/height, borders, background, text-decoration, and so on). Properties the
+  library does not consume are ignored.
+
+Not supported in this version: at-rules such as `@media` and `@font-face`,
+pseudo-elements, `:contains()` (it is not CSS), and external
+`<link rel="stylesheet">` files (pass the CSS text via the `css` option
+instead).
+
+**Limits:** a stylesheet that costs too much to apply is left out as a whole and
+the document is converted without it, so CSS you did not write cannot hold up a
+conversion.
+
+- Looking for matches: 20,000 steps for each node (element, text or comment) of
+  the HTML, and 50 million in all. A step is one element looked at; a selector
+  that names a tag, class or id the HTML does not contain costs nothing.
+  Bootstrap 5 on a page built with its classes takes about 200 steps per node.
+- Declarations written: 500 characters for each node, with 100,000 as the least
+  and 5 million as the most.
+- Hundreds of syntax errors in a large stylesheet.
+
+What can reach a limit: a selector that walks many siblings, such as `h2 ~ p` or
+`p:nth-of-type(2n)`, once one parent holds more than about 5,000 elements; chains
+of several `~`; and a stylesheet with one rule per element for more than about
+4,000 elements.
+
+A runnable example lives in [`example/example-css-stylesheet.mjs`](example/example-css-stylesheet.mjs).
+
 ## Browser layout
 
 By default the converter writes what 1.23.3 wrote. Pass `browserLayout: true` to lay the document out the way a browser renders the HTML instead, which is what you want when the HTML comes from an editor or a page whose look must survive the export. With it on:
@@ -438,9 +538,10 @@ By default the converter writes what 1.23.3 wrote. Pass `browserLayout: true` to
 - `<hr>` as a horizontal line (see below);
 - table cell `padding`, table `margin-left` indent, `table-layout: fixed`, `<thead>` rows repeated at the top of every page, and `data-no-spacing-after`;
 - floating tables and pictures, picture crop, border and transparency, and alt text on the drawing itself (see below);
-- text styles (`color`, `font-*`, `line-height`, `text-align`, `text-shadow`, `text-transform`) set on a container such as `<div>`, `<section>` or `<table>` are inherited by its content, also in lists, quotes and the cells of a table;
+- text styles (`color`, `font-*`, `line-height`, `text-align`, `text-shadow`, `text-transform`) set on a container such as `<div>`, `<section>` or `<table>` are inherited by its content, also in lists, quotes and the cells of a table. A `color` is left out where it could hardly be read, such as white text in a dark `<div>`: the background of a container is not written, so its content is on white paper;
 - `decimal-leading-zero`, `data-suffix`, `data-numbering="outline"`, `data-bullet`, Arial bullets for `disc` / `circle` / `square`, and checklists (`<ul data-checklist="true">`);
 - a CSS `font-family` also sets the font of Chinese, Japanese and Korean text (without it that text keeps the document font);
+- a link's own `style`, on its text: `text-decoration: none` (no underline), `color`, `background-color`, `font-weight`, `font-style` and a `font-size` in `pt` or `px`. In a line of text, any other value, such as `inherit`, an `em` size or one with `!important`, changes nothing. A link with a light color and no dark background that is written too also stays as it was, so that its text can be read;
 - `data-shape` and `data-field` markers;
 - each paragraph's mark carrying its own run properties, so a line is as tall in Word as in the browser.
 

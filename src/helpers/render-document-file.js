@@ -976,7 +976,7 @@ async function findXMLEquivalent(docxDocumentInstance, vNode, xmlFragment, image
       return;
     case 'hr': {
       // Without browserLayout an <hr> draws nothing, as in 1.23.3.
-      if (docxDocumentInstance.browserLayout) {
+      if (docxDocumentInstance.browserLayout && vNode.properties?.style?.display !== 'none') {
         xmlFragment.import(await xmlBuilder.buildParagraph(vNode, {}, docxDocumentInstance));
       }
       return;

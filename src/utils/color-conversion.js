@@ -1,9 +1,18 @@
 /* eslint-disable no-param-reassign */
+import colorNames from 'color-name';
 
 export const rgbRegex = /rgb\((\d+),\s*([\d.]+),\s*([\d.]+)\)/i;
 export const hslRegex = /hsl\((\d+),\s*([\d.]+)%,\s*([\d.]+)%\)/i;
 export const hexRegex = /#([0-9A-F]{6})/i;
 export const hex3Regex = /#([0-9A-F])([0-9A-F])([0-9A-F])/i;
+
+// The colours fixupColorCode reads; it writes any other value as black.
+export const isColorCode = (colorCode) =>
+  Object.hasOwn(colorNames, colorCode.toLowerCase()) ||
+  rgbRegex.test(colorCode) ||
+  hslRegex.test(colorCode) ||
+  hexRegex.test(colorCode) ||
+  hex3Regex.test(colorCode);
 
 // eslint-disable-next-line import/prefer-default-export
 export const rgbToHex = (red, green, blue) => {
@@ -58,3 +67,62 @@ export const hex3ToHex = (red, green, blue) => {
 
   return hexColorCode;
 };
+
+export const fixupColorCode = (colorCodeString) => {
+  if (Object.hasOwn(colorNames, colorCodeString.toLowerCase())) {
+    const [red, green, blue] = colorNames[colorCodeString.toLowerCase()];
+
+    return rgbToHex(red, green, blue);
+  }
+  if (rgbRegex.test(colorCodeString)) {
+    const matchedParts = colorCodeString.match(rgbRegex);
+    const red = matchedParts[1];
+    const green = matchedParts[2];
+    const blue = matchedParts[3];
+
+    return rgbToHex(red, green, blue);
+  }
+  if (hslRegex.test(colorCodeString)) {
+    const matchedParts = colorCodeString.match(hslRegex);
+    const hue = matchedParts[1];
+    const saturation = matchedParts[2];
+    const luminosity = matchedParts[3];
+
+    return hslToHex(hue, saturation, luminosity);
+  }
+  if (hexRegex.test(colorCodeString)) {
+    const matchedParts = colorCodeString.match(hexRegex);
+
+    return matchedParts[1];
+  }
+  if (hex3Regex.test(colorCodeString)) {
+    const matchedParts = colorCodeString.match(hex3Regex);
+    const red = matchedParts[1];
+    const green = matchedParts[2];
+    const blue = matchedParts[3];
+
+    return hex3ToHex(red, green, blue);
+  }
+  return '000000';
+};
+
+export const isLightColor = (hexColor) => {
+  const [red, green, blue] = hexColor.match(/../g).map((channel) => Number.parseInt(channel, 16));
+  return 0.299 * red + 0.587 * green + 0.114 * blue > 186;
+};
+
+// The contrast of two colors, from 1 (the same) to 21, as WCAG 2 defines it.
+export const contrastOf = (...hexColors) => {
+  const [darker, lighter] = hexColors
+    .map((hexColor) => {
+      const [red, green, blue] = hexColor.match(/../g).map((channel) => {
+        const value = Number.parseInt(channel, 16) / 255;
+        return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+    })
+    .toSorted((left, right) => left - right);
+  return (lighter + 0.05) / (darker + 0.05);
+};
+// Below this, text cannot be read.
+export const MINIMUM_CONTRAST = 2;

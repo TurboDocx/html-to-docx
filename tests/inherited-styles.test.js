@@ -108,9 +108,31 @@ describe('a list in a table cell', () => {
     await expect(runOf({ html, text: 'x' })).resolves.toBe(`r{${RED_RUN} t"x"}`);
   });
 
+  it.each([
+    ['the cell', '<table><tr><td style="STYLE">LIST</td></tr></table>'],
+    ['the row', '<table><tr style="STYLE"><td>LIST</td></tr></table>'],
+    [
+      'the row, on the background of the cell',
+      '<table><tr style="color: #FFFF00"><td style="background-color: #000000">LIST</td></tr></table>',
+    ],
+  ])('takes a light color from %s when it is dark there', async (_, html) => {
+    const document = html
+      .replace('STYLE', 'background-color: #000000; color: #FFFF00')
+      .replace('LIST', '<ul><li>x</li></ul>');
+    await expect(runOf({ html: document, text: 'x' })).resolves.toBe(
+      'r{rPr{color[val=FFFF00]} t"x"}'
+    );
+  });
+
+  it('does not take a color that cannot be read on the background of the cell', async () => {
+    const html =
+      '<table><tr><td style="background-color: #000000; color: #000033"><ul><li>x</li></ul></td></tr></table>';
+    await expect(runOf({ html, text: 'x' })).resolves.not.toContain('color');
+  });
+
   it("keeps its own color, and the cell's color beats the row's", async () => {
-    const html = `<table><tr style="${RED}"><td style="color: #00FF00"><ul><li>x</li><li style="color: #0000FF">y</li></ul></td></tr></table>`;
-    await expect(runOf({ html, text: 'x' })).resolves.toBe('r{rPr{color[val=00FF00]} t"x"}');
+    const html = `<table><tr style="${RED}"><td style="color: #007700"><ul><li>x</li><li style="color: #0000FF">y</li></ul></td></tr></table>`;
+    await expect(runOf({ html, text: 'x' })).resolves.toBe('r{rPr{color[val=007700]} t"x"}');
     await expect(runOf({ html, text: 'y' })).resolves.toBe('r{rPr{color[val=0000FF]} t"y"}');
   });
 });
