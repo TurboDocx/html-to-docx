@@ -10,7 +10,9 @@ import * as meta from './package.json';
 const isProduction = process.env.NODE_ENV === 'production';
 const browserOnly = process.env.BUILD_TARGET === 'browser';
 
-const banner = `// ${meta.homepage} v${meta.version} Copyright ${new Date().getFullYear()} ${meta.author}`;
+const banner = `// ${meta.homepage} v${meta.version} Copyright ${new Date().getFullYear()} ${
+  meta.author
+}`;
 
 // Replace the optional native `sharp` dependency with a null stub in browser
 // builds. The IIFE build stubs sharp via output.globals, but that only works for
@@ -47,12 +49,25 @@ const stubSharpForBrowser = () => ({
 // Node.js / Library build configuration (ESM and UMD)
 const libraryConfig = {
   input: 'index.js',
-  external: ['color-name', 'jszip', 'xmlbuilder2', 'html-entities', 'lru-cache', 'htmlparser2', 'sharp'],
+  external: [
+    'color-name',
+    'jszip',
+    'xmlbuilder2',
+    'html-entities',
+    'lru-cache',
+    'htmlparser2',
+    'sharp',
+    // CSS stylesheet resolver deps. Externalized (like htmlparser2 et al.) so
+    // they are required from node_modules at runtime.
+    // css-tree is bundled: only its `exports` name the files used, and not every resolver reads those.
+    'css-select',
+    'domutils',
+  ],
   plugins: [
     resolve(),
     json(),
     commonjs(),
-    nodePolyfills(),
+    // No polyfills: this build runs in Node, and axios needs the real `process` and `Buffer`.
     terser({
       mangle: false,
     }),
@@ -77,6 +92,8 @@ const libraryConfig = {
         jszip: 'JSZip',
         xmlbuilder2: 'xmlbuilder2',
         'html-entities': 'htmlEntities',
+        'css-select': 'cssSelect',
+        domutils: 'domutils',
       },
       banner,
     },
@@ -97,7 +114,8 @@ const browserConfig = {
     }),
     json(),
     commonjs(),
-    nodePolyfills(),
+    // By default it covers node_modules only, and our own source uses Buffer too.
+    nodePolyfills({ include: null }),
     terser({
       mangle: isProduction,
       compress: isProduction,
@@ -131,7 +149,8 @@ const browserEsmConfig = {
     }),
     json(),
     commonjs(),
-    nodePolyfills(),
+    // By default it covers node_modules only, and our own source uses Buffer too.
+    nodePolyfills({ include: null }),
     terser({
       mangle: isProduction,
       compress: isProduction,

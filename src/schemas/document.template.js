@@ -1,4 +1,5 @@
 import namespaces from '../namespaces';
+import { escapeXml } from '../utils/xml-escape';
 
 const generateDocumentTemplate = (width, height, orientation, margins) => `
   <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -19,14 +20,16 @@ const generateDocumentTemplate = (width, height, orientation, margins) => `
         >
         <w:body>
             <w:sectPr>
-                <w:pgSz w:w="${width}" w:h="${height}" w:orient="${orientation}" />
-                <w:pgMar w:top="${margins.top}"
-                        w:right="${margins.right}"
-                        w:bottom="${margins.bottom}"
-                        w:left="${margins.left}"
-                        w:header="${margins.header}"
-                        w:footer="${margins.footer}"
-                        w:gutter="${margins.gutter}"/>
+                <w:pgSz w:w="${escapeXml(width)}" w:h="${escapeXml(height)}" w:orient="${escapeXml(
+  orientation
+)}" />
+                <w:pgMar w:top="${escapeXml(margins.top)}"
+                        w:right="${escapeXml(margins.right)}"
+                        w:bottom="${escapeXml(margins.bottom)}"
+                        w:left="${escapeXml(margins.left)}"
+                        w:header="${escapeXml(margins.header)}"
+                        w:footer="${escapeXml(margins.footer)}"
+                        w:gutter="${escapeXml(margins.gutter)}"/>
             </w:sectPr>
         </w:body>
     </w:document>

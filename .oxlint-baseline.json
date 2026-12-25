@@ -241,8 +241,7 @@
     },
     {
       "files": [
-        "src/utils/truthy-check.js",
-        "src/utils/xml-escape.js"
+        "src/utils/truthy-check.js"
       ],
       "rules": {
         "import/prefer-default-export": "off"
@@ -1213,14 +1212,6 @@
     },
     {
       "files": [
-        "index.js"
-      ],
-      "rules": {
-        "unicorn/prefer-global-this": "off"
-      }
-    },
-    {
-      "files": [
         "src/docx-document.js",
         "src/helpers/xml-builder.js",
         "src/utils/svg.js"
@@ -1313,7 +1304,6 @@
     },
     {
       "files": [
-        "index.js",
         "scripts/postinstall.js",
         "src/utils/image.js",
         "tests/libreoffice-render.test.js",

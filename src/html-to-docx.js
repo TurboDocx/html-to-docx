@@ -5,6 +5,7 @@ import createHTMLToVDOM from './helpers/html-parser';
 import { relsXML } from './schemas';
 import DocxDocument from './docx-document';
 import { renderDocumentFile } from './helpers';
+import { removeNotAllowedInXML } from './utils/xml-escape';
 import {
   defaultHTMLString,
   relsFolderName,
@@ -41,7 +42,7 @@ function nextPartName({ docxDocument, type }) {
  * document's last one.
  */
 async function addSectionPart({ docxDocument, zip, type, htmlString, section }) {
-  const vTree = convertHTML(htmlString);
+  const vTree = convertHTML(docxDocument.parserOptions, htmlString);
   const isHeader = type === 'header';
 
   const { availableDocumentSpace, availableDocumentHeight } = docxDocument;
@@ -78,9 +79,11 @@ async function addSectionPart({ docxDocument, zip, type, htmlString, section }) 
     internalRelationship
   );
 
-  zip.folder(wordFolder).file(fileNameWithExt, partXML.toString({ prettyPrint: true }), {
-    createFolders: false,
-  });
+  zip
+    .folder(wordFolder)
+    .file(fileNameWithExt, removeNotAllowedInXML(partXML.toString({ prettyPrint: true })), {
+      createFolders: false,
+    });
 
   // Listed with the document's own so its content type is declared — but not
   // as a reference of the document's last section, which names only the first.
@@ -133,7 +136,7 @@ async function addFilesToContainer(
   });
 
   if (docxDocument.header && headerHTMLString) {
-    const vTree = convertHTML(headerHTMLString);
+    const vTree = convertHTML(docxDocument.parserOptions, headerHTMLString);
 
     docxDocument.relationshipFilename = nextPartName({ docxDocument, type: 'header' });
     const { headerId, headerXML } = await docxDocument.generateHeaderXML(vTree);
@@ -147,14 +150,16 @@ async function addFilesToContainer(
       internalRelationship
     );
 
-    zip.folder(wordFolder).file(fileNameWithExt, headerXML.toString({ prettyPrint: true }), {
-      createFolders: false,
-    });
+    zip
+      .folder(wordFolder)
+      .file(fileNameWithExt, removeNotAllowedInXML(headerXML.toString({ prettyPrint: true })), {
+        createFolders: false,
+      });
 
     docxDocument.headerObjects.push({ headerId, relationshipId, type: docxDocument.headerType });
   }
   if (docxDocument.footer && footerHTMLString) {
-    const vTree = convertHTML(footerHTMLString);
+    const vTree = convertHTML(docxDocument.parserOptions, footerHTMLString);
 
     docxDocument.relationshipFilename = nextPartName({ docxDocument, type: 'footer' });
     const { footerId, footerXML } = await docxDocument.generateFooterXML(vTree);
@@ -168,9 +173,11 @@ async function addFilesToContainer(
       internalRelationship
     );
 
-    zip.folder(wordFolder).file(fileNameWithExt, footerXML.toString({ prettyPrint: true }), {
-      createFolders: false,
-    });
+    zip
+      .folder(wordFolder)
+      .file(fileNameWithExt, removeNotAllowedInXML(footerXML.toString({ prettyPrint: true })), {
+        createFolders: false,
+      });
 
     docxDocument.footerObjects.push({ footerId, relationshipId, type: docxDocument.footerType });
   }

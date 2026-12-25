@@ -771,6 +771,11 @@ const htmlString = `<!DOCTYPE html>
         </table>
         <p>Border only on table with Collapse</p>
         <table border="1" style="border-collapse:collapse">
+            <thead><tr><th>Item</th><th>Amount</th></tr></thead>
+            <tfoot><tr><td><strong>Total</strong></td><td>30</td></tr></tfoot>
+            <tbody><tr><td>First</td><td>10</td></tr><tr><td>Second</td><td>20</td></tr></tbody>
+        </table>
+        <table border="1" style="border-collapse:collapse">
             <tbody>
                 <tr>
                     <td style="border-left:none">HELLO WORLDD</td>

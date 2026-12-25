@@ -129,6 +129,19 @@ declare namespace HTMLtoDOCX {
         };
         heading?: HeadingConfig;
         decodeUnicode?: boolean;
+        /**
+         * A CSS stylesheet applied to the content, header, and footer HTML.
+         * Selectors (type, class, id, descendant, grouped, etc.) are resolved
+         * by specificity and folded into each element's inline style; an
+         * element's own inline `style` wins over all but `!important`.
+         * Embedded `<style>` tags in the HTML are honored too once this option
+         * is given; an empty string turns on just those. A declaration whose
+         * value cannot be read (`var()`, `calc()`, `inherit`, an unknown
+         * colour) is ignored, and a stylesheet that costs too much to
+         * apply is left out. At-rules and external
+         * `<link>` stylesheets are not supported.
+         */
+        css?: string;
         lang?: string;
         direction?: "ltr" | "rtl";
         preprocessing?: {
@@ -145,8 +158,24 @@ declare namespace HTMLtoDOCX {
             minImageSize?: number;
             maxCacheSize?: number;
             maxCacheEntries?: number;
+            /**
+             * Allows image URLs on this machine and private networks (localhost, 10.x, 192.168.x,
+             * cloud metadata services). Off by default. Browsers ignore it.
+             */
+            allowPrivateNetwork?: boolean;
             svgHandling?: "convert" | "native" | "auto";
             suppressSharpWarning?: boolean;
+        };
+        math?: {
+            /**
+             * Converts one MathML equation (a `<math>` element serialized as XML) to OMML.
+             * Must return a string starting with `<m:oMath>` or `<m:oMathPara>`.
+             * MathML support is off without a converter.
+             */
+            converter?: (
+                mathml: string,
+                context: { display: boolean },
+            ) => string | Promise<string>;
         };
     }
 }

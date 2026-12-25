@@ -1,4 +1,4 @@
-[![TurboDocx](./banner.png)](https://www.turbodocx.com)
+[![TurboDocx HTML to DOCX](./banner.png)](https://www.turbodocx.com)
 
 @turbodocx/html-to-docx
 ====================
@@ -236,44 +236,16 @@ npm run build:browser:prod
 
 ### Browser Usage
 
-Include the standalone browser build directly in your HTML:
+Include the standalone browser build directly in your HTML. Versions up to 1.24.0 also need the globals `global`, `process` and `Buffer` to be defined before the script loads; see the README of your version.
 
 ```html
 <!DOCTYPE html>
 <html>
 <head>
+  <meta charset="utf-8">
   <title>HTML to DOCX Demo</title>
 </head>
 <body>
-  <!-- 
-    Polyfills for Node.js globals (required)
-    Note: While rollup-plugin-polyfill-node bundles most Node.js polyfills,
-    these runtime globals must be set before the library loads because
-    some dependencies check for them synchronously during initialization.
-  -->
-  <script>
-    if (typeof global === 'undefined') window.global = window;
-    if (typeof process === 'undefined') window.process = { env: {} };
-    if (typeof Buffer === 'undefined') {
-      window.Buffer = {
-        from: function(data, encoding) {
-          if (typeof data === 'string') {
-            // Handle base64 and utf-8 encoding
-            if (encoding === 'base64') {
-              var binary = atob(data);
-              var bytes = new Uint8Array(binary.length);
-              for (var i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-              return bytes;
-            }
-            return new TextEncoder().encode(data);
-          }
-          return new Uint8Array(data);
-        },
-        isBuffer: function() { return false; }
-      };
-    }
-  </script>
-  
   <!-- Include the standalone browser build -->
   <script src="path/to/html-to-docx.browser.js"></script>
   
@@ -431,6 +403,7 @@ Full examples can be found under `example/`, including a complete
     - `keepNext` <?[Boolean]> keep with next paragraph. Defaults to `true`
     - `outlineLevel` <?[Number]> outline level (0-5)
   - `decodeUnicode` <?[Boolean]> flag to enable unicode decoding of header, body and footer. Defaults to `false`.
+  - `css` <?[String]> a CSS stylesheet applied to the content, header, and footer HTML. Selectors (type, class, id, descendant, grouped, etc.) are resolved by specificity and folded into each element's style; an element's own inline `style` wins over all but `!important`. Embedded `<style>` tags in the HTML are honored too once this option is given; `css: ''` turns on just those. A stylesheet that costs too much to apply is left out. See [CSS Stylesheet Support](#css-stylesheet-support). Defaults to `null`.
   - `lang` <?[String]> language localization code for spell checker to work properly. Defaults to `en-US`.
   - `direction` <?[String]> text direction for RTL (right-to-left) languages. Set to `'rtl'` for Arabic, Hebrew, etc. Defaults to `'ltr'`.
   - `preProcessing` <?[Object]>
@@ -445,24 +418,130 @@ Full examples can be found under `example/`, including a complete
     - `maxTimeout` <?[Number]> maximum timeout in milliseconds. Defaults to `30000` (30 seconds).
     - `minImageSize` <?[Number]> minimum image size in bytes. Defaults to `1024` (1KB).
     - `maxCacheSize` <?[Number]> maximum total cache size in bytes (LRU cache limit to prevent OOM). Defaults to `20971520` (20MB).
+    - `allowPrivateNetwork` <?[Boolean]> allow image URLs on this machine and private networks (localhost, `10.x`, `192.168.x`, cloud metadata services). Defaults to `false`: such images are left out. Set it only for HTML you trust. Browsers ignore it.
     - `maxCacheEntries` <?[Number]> maximum number of unique images in cache (LRU eviction). Defaults to `100`.
     - `svgHandling` <?[String]> strategy for handling SVG images. Defaults to `'convert'`. Options:
       - `'convert'` - Converts SVG to PNG for maximum compatibility with all Word versions (requires `sharp` package)
       - `'native'` - Embeds SVG natively for Office 2019+ (preserves vector quality)
+  - `math` <?[Object]>
+    - `converter` <?[Function]> `(mathml: string, context: { display: boolean }) => string | Promise<string>` converts one MathML equation to OMML (must return markup starting with `<m:oMath>` or `<m:oMathPara>`). MathML support is off without it. See [Math (MathML) Support](#math-mathml-support).
 - `footerHTMLString` <[String]> clean html string equivalent of footer. Defaults to `<p></p>` if footer flag is `true`.
 
 ### Returns
 
 <[Promise]<[Buffer]|[Blob]>>
 
+## CSS Stylesheet Support
+
+Instead of putting a `style="..."` attribute on every element, you can attach a
+CSS stylesheet via the `css` document option. Selectors are matched against your
+HTML and resolved into the document, so you can style by tag, class, or id and
+keep your markup clean.
+
+```js
+const HTMLtoDOCX = require('@turbodocx/html-to-docx');
+
+const html = `
+  <h1 class="title">Quarterly Report</h1>
+  <p class="lead">Styled entirely from the stylesheet.</p>
+  <p>A regular paragraph.</p>
+  <p class="lead" style="color: #006600;">Inline color wins here.</p>
+`;
+
+const css = `
+  h1, h2        { text-align: center; }
+  .title        { color: #1a3c7a; font-size: 28pt; }
+  p             { color: #222222; font-size: 12pt; }
+  .lead         { color: #1a73e8; font-size: 14pt; }
+`;
+
+const buffer = await HTMLtoDOCX(html, null, { css });
+```
+
+How it resolves:
+
+- **Selectors:** type (`p`), class (`.lead`), id (`#intro`), descendant
+  (`div span`), and grouped (`h1, h2`) selectors are supported.
+- **Specificity & cascade:** rules are applied by specificity
+  (id > class/attribute > type), with source order breaking ties. What is inside
+  `:not()` or `:is()` does not count.
+- **Inline wins:** an element's own inline `style` attribute overrides a
+  matching stylesheet rule, so existing inline styles keep working unchanged.
+  Only a stylesheet declaration marked `!important` beats it, and beats more
+  specific rules.
+- **Shorthands:** a later `margin`, `padding`, `border`, `background` or
+  `text-decoration` replaces the earlier longhands it covers, so `margin: 0`
+  undoes an earlier `margin-left`, whether it comes from a later rule or from
+  the inline style. Inside one inline style the order still does not matter, as
+  before.
+- **Values that cannot be read:** a stylesheet declaration is ignored, as a
+  browser ignores what it does not know, when its value uses `var()`, `calc()`,
+  `min()`, `max()`, `clamp()` or `env()`, is `inherit`, `initial`, `unset` or
+  `revert`, or is a `color`, `background-color` or `background` this library
+  cannot read as a colour (`currentColor`, `url(...)`, a gradient). An earlier
+  readable declaration then stays in effect. `background: none` removes the
+  background set by an earlier rule. Custom properties (`--name`) are ignored.
+  Inline styles are read as before.
+- **Colors** can be a name, hex, `rgb()` or `hsl()`, also with an alpha. A
+  document has no transparency, so a color with an alpha is mixed with white. Of
+  a `background`, only the color is used.
+- **Text stays readable:** a text color is chosen for the background behind it,
+  but this library does not write every background: not one it cannot read, nor
+  that of a `<div>`, `<section>` or `<table>`. Where text could not be read
+  without it, such as white text on white paper, its color is left out, or
+  replaced by black or white. Text that the stylesheet itself hides, such as
+  white text without a background, stays hidden.
+- **`:root`** is the `<html>` element; in a fragment without one it matches
+  nothing.
+- **Embedded `<style>` tags:** with the `css` option, `<style>` blocks inside
+  your HTML are honored and removed from the output (those for another medium,
+  such as `media="print"`, are only removed). Pass `css: ''` to use just those.
+  Without the option their text is written into the document as before.
+- **Inheritance:** a rule on a container reaches the paragraphs inside it only
+  with `browserLayout: true`, as for inline styles.
+- **Applies everywhere:** the stylesheet is applied to the content, header, and
+  footer HTML.
+- **Supported properties:** any CSS property this library already understands
+  from inline styles (color, `text-align`, `font-size`, `font-family`,
+  width/height, borders, background, text-decoration, and so on). Properties the
+  library does not consume are ignored.
+
+Not supported in this version: at-rules such as `@media` and `@font-face`,
+pseudo-elements, `:contains()` (it is not CSS), and external
+`<link rel="stylesheet">` files (pass the CSS text via the `css` option
+instead).
+
+**Limits:** a stylesheet that costs too much to apply is left out as a whole and
+the document is converted without it, so CSS you did not write cannot hold up a
+conversion.
+
+- Looking for matches: 20,000 steps for each node (element, text or comment) of
+  the HTML, and 50 million in all. A step is one element looked at; a selector
+  that names a tag, class or id the HTML does not contain costs nothing.
+  Bootstrap 5 on a page built with its classes takes about 200 steps per node.
+- Declarations written: 500 characters for each node, with 100,000 as the least
+  and 5 million as the most.
+- Hundreds of syntax errors in a large stylesheet.
+
+What can reach a limit: a selector that walks many siblings, such as `h2 ~ p` or
+`p:nth-of-type(2n)`, once one parent holds more than about 5,000 elements; chains
+of several `~`; and a stylesheet with one rule per element for more than about
+4,000 elements.
+
+A runnable example lives in [`example/example-css-stylesheet.mjs`](example/example-css-stylesheet.mjs).
+
 ## Browser layout
 
 By default the converter writes what 1.23.3 wrote. Pass `browserLayout: true` to lay the document out the way a browser renders the HTML instead, which is what you want when the HTML comes from an editor or a page whose look must survive the export. With it on:
 
-- paragraph `margin-top` / `margin-bottom`, CSS `line-height`, `em` / `rem` font sizes, `font-weight` below 600 as not bold, `font-style: italic`, paragraph borders and tab characters (see below);
+- paragraph `margin-top` / `margin-bottom`, CSS `line-height`, `em` / `rem` font sizes, `font-weight` below 600 as not bold, `font-style: italic`, paragraph borders, tab characters (see below) and line breaks inside `<pre>`;
+- `<hr>` as a horizontal line (see below);
 - table cell `padding`, table `margin-left` indent, `table-layout: fixed`, `<thead>` rows repeated at the top of every page, and `data-no-spacing-after`;
 - floating tables and pictures, picture crop, border and transparency, and alt text on the drawing itself (see below);
+- text styles (`color`, `font-*`, `line-height`, `text-align`, `text-shadow`, `text-transform`) set on a container such as `<div>`, `<section>` or `<table>` are inherited by its content. A `color` is left out where it could hardly be read, such as white text in a dark `<div>`: the background of a container is not written, so its content is on white paper;
 - `decimal-leading-zero`, `data-suffix`, `data-numbering="outline"`, `data-bullet`, Arial bullets for `disc` / `circle` / `square`, and checklists (`<ul data-checklist="true">`);
+- a CSS `font-family` also sets the font of Chinese, Japanese and Korean text (without it that text keeps the document font);
+- a link's own `style`, on its text: `text-decoration: none` (no underline), `color`, `background-color`, `font-weight`, `font-style` and a `font-size` in `pt` or `px`. In a line of text, any other value, such as `inherit`, an `em` size or one with `!important`, changes nothing. A link with a light color and no dark background that is written too also stays as it was, so that its text can be read;
 - `data-shape` and `data-field` markers;
 - each paragraph's mark carrying its own run properties, so a line is as tall in Word as in the browser.
 
@@ -559,11 +638,18 @@ With `browserLayout: true`, on paragraph-level elements (`<p>`, `<h1>`–`<h6>`,
 - A multiple is written as `w:line` in 240ths of a line with `w:lineRule="auto"`, so it stays the same multiple at every font size — `line-height: 1.5` (or `150%`) is `w:line="360"` whether the text is 8px or 30px, while an absolute value such as `20px` becomes `w:lineRule="atLeast"`.
 - `font-style: italic` (or `oblique`) makes the run italic and `font-style: normal` switches italic off, as `font-weight` does for bold.
 - `font-weight: normal`, or a numeric weight below 600, switches bold OFF (`<w:b w:val="0"/>`) rather than simply leaving it unset, so it removes the bold a heading carries from its style — a `<strong>` nested inside that heading still comes out bold.
+- `text-indent` indents the first line of a `<p>` or `<h1>`–`<h6>`, and a negative value hangs the other lines (px, pt, cm, in, em or rem). Set on a `<div>` or `<section>` it is inherited, but not through a table. It is not read on list items, whose first line holds the bullet or number, nor in %. A hanging indent needs a `margin-left` in px, pt, cm or in on the same paragraph, and goes no further than that; an indent wider than the page is left out.
 - `border`, `border-top`, `border-right`, `border-bottom` and `border-left` become paragraph borders. `solid`, `dashed`, `dotted` and `double` are supported (other visible styles render as a single line), widths are clamped to Word's 1/4pt–12pt range, and the border sits 1pt from the text. Word joins identical borders on consecutive paragraphs into one box.
 
 ```html
 <h2 style="margin-top: 24px; margin-bottom: 8px; border-bottom: 1px solid #1f4e79">Summary</h2>
 <p style="line-height: 22.5px; margin-bottom: 12px">Body text</p>
+```
+
+An `<hr>` becomes an empty paragraph with a border: a gray line of 1px, as in a browser. Its `border` (or `border-top` / `border-bottom`), `color`, `margin` and page breaks are read, and so are `height` with a `background-color` for a solid bar. The line always spans the text width: `width` is not read. Without `browserLayout`, an `<hr>` draws nothing.
+
+```html
+<hr style="border: 0; border-top: 2px dashed #1f4e79; margin: 20px 0">
 ```
 
 ### Text
@@ -788,6 +874,47 @@ const docx = await HTMLtoDOCX(htmlString, null, {
 ```
 
 For more RTL examples, check `example/react-example/src/example-rtl.js`.
+
+## Math (MathML) Support
+
+With a `math.converter`, `<math>` elements are exported as **native Word equations** (OMML), editable in Word's equation editor. Without one, MathML is not supported and the output does not change. Inline equations stay in the flow of their paragraph; `display="block"` equations become centered equation paragraphs (`<m:oMathPara>`). Equations work inside paragraphs, inline formatting (`<strong>`, `<span>`, `<a>`…), lists, table cells and right-to-left text.
+
+Word does not read MathML, so each equation has to be converted to OMML. No converter is bundled with this package: you choose one and pass it as `math.converter`. For example with [`mathml2omml`](https://www.npmjs.com/package/mathml2omml):
+
+```bash
+npm install mathml2omml
+```
+
+```javascript
+import HTMLtoDOCX from '@turbodocx/html-to-docx';
+import { mml2omml } from 'mathml2omml';
+
+const htmlString = `
+  <p>The roots of <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>a</mi><msup><mi>x</mi><mn>2</mn></msup><mo>+</mo><mi>b</mi><mi>x</mi><mo>+</mo><mi>c</mi></math> are:</p>
+  <math xmlns="http://www.w3.org/1998/Math/MathML" display="block">
+    <mi>x</mi><mo>=</mo>
+    <mfrac>
+      <mrow><mo>-</mo><mi>b</mi><mo>±</mo><msqrt><msup><mi>b</mi><mn>2</mn></msup><mo>-</mo><mn>4</mn><mi>a</mi><mi>c</mi></msqrt></mrow>
+      <mrow><mn>2</mn><mi>a</mi></mrow>
+    </mfrac>
+  </math>
+`;
+
+const docx = await HTMLtoDOCX(htmlString, null, {
+  math: {
+    converter: (mathml) => mml2omml(mathml),
+  },
+});
+```
+
+How the converter is called:
+
+- It receives one `<math>` element serialized as XML, with the MathML namespace, entities decoded and HTML-only attributes (`class`, `style`, `data-*`…) removed, plus `{ display }` (`true` for `display="block"`).
+- It may return a string or a Promise. The output is normalized: missing namespace declarations are added, raw `<`/`>`/`&` inside `<m:t>` are escaped, and inline output is wrapped in `<m:oMathPara>` for display equations.
+- If it throws, or returns something that is not well-formed OMML, the equation falls back to its plain text content and a warning is logged.
+- KaTeX writes each equation twice by default, as MathML and as HTML. Render with `output: 'mathml'` so that it appears once.
+
+> **Note:** the license of the converter you pick applies to your application. `mathml2omml` is LGPL-3.0, which is why it is not a dependency of this package.
 
 ## Font Compatibility
 
