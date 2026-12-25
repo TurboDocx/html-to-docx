@@ -2,6 +2,36 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [1.25.0](https://github.com/TurboDocx/html-to-docx/compare/v1.24.0...v1.25.0) (2026-12-25)
+
+### Upgrading from 1.24.0
+
+* pictures on `localhost` or a private network are now left out. Set `imageProcessing: { allowPrivateNetwork: true }` to load them, only for HTML you trust
+* pictures are loaded through the proxy set in `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY`, if there is one
+
+### Features
+
+* **css:** new option that applies a stylesheet to the HTML ([#204](https://github.com/TurboDocx/html-to-docx/pull/204))
+* **math:** new option `math.converter`, with which MathML `<math>` elements become native Word equations ([#271](https://github.com/TurboDocx/html-to-docx/pull/271), thanks @simoosh)
+* **browserLayout:** more of the HTML's look is kept, only with this option on:
+  * `<hr>` draws a horizontal line ([#297](https://github.com/TurboDocx/html-to-docx/pull/297), thanks @Kareemhousami)
+  * `text-indent` on paragraphs and headings ([#293](https://github.com/TurboDocx/html-to-docx/pull/293), thanks @Kareemhousami)
+  * text styles are inherited from containers such as `<div>` ([#276](https://github.com/TurboDocx/html-to-docx/pull/276), thanks @FultonG), but never a color the text could not be read in ([#305](https://github.com/TurboDocx/html-to-docx/pull/305))
+  * newlines inside `<pre>` are line breaks ([#274](https://github.com/TurboDocx/html-to-docx/pull/274), thanks @jayhemnani9910)
+  * a link's own style is written ([#288](https://github.com/TurboDocx/html-to-docx/pull/288))
+  * Chinese, Japanese and Korean text uses the requested font ([#281](https://github.com/TurboDocx/html-to-docx/pull/281), thanks @benbalter)
+
+### Bug Fixes
+
+* `<tfoot>` rows are written, at the bottom of the table ([#208](https://github.com/TurboDocx/html-to-docx/pull/208), thanks @shyang1012)
+* a `<br>` inside `<pre>` is a valid line break ([#275](https://github.com/TurboDocx/html-to-docx/pull/275), thanks @jayhemnani9910)
+* document properties are written as text, without characters XML does not allow ([#249](https://github.com/TurboDocx/html-to-docx/pull/249), thanks @nimbly1; [#299](https://github.com/TurboDocx/html-to-docx/pull/299))
+* `null` document options count as defaults ([#234](https://github.com/TurboDocx/html-to-docx/pull/234), thanks @JasonColapietro)
+* the browser build runs without the globals of Node ([#294](https://github.com/TurboDocx/html-to-docx/pull/294), thanks @Kareemhousami)
+* a document whose text holds an unescaped `<` is kept ([#286](https://github.com/TurboDocx/html-to-docx/pull/286))
+* with `browserLayout`, a list keeps its margins and background when its items inherit a style ([#296](https://github.com/TurboDocx/html-to-docx/pull/296))
+* font, language and size options are escaped, and large table spans are limited ([#287](https://github.com/TurboDocx/html-to-docx/pull/287), [#292](https://github.com/TurboDocx/html-to-docx/pull/292))
+
 ## [1.24.0](https://github.com/TurboDocx/html-to-docx/compare/v1.23.3...v1.24.0) (2026-11-27)
 
 ### Features
