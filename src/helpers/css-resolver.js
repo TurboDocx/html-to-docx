@@ -31,7 +31,14 @@ import {
 } from 'domutils';
 
 import { colorlessColors } from '../constants';
-import { fixupColorCode, hslToHex, isColorCode, isLightColor } from '../utils/color-conversion';
+import {
+  MINIMUM_CONTRAST,
+  contrastOf,
+  fixupColorCode,
+  hslToHex,
+  isColorCode,
+  isLightColor,
+} from '../utils/color-conversion';
 
 // The most a stylesheet may cost, so that CSS from a stranger cannot hold up a conversion. Past a
 // limit the stylesheet is not applied. For each node of the document: the nodes looked at, of which
@@ -377,6 +384,8 @@ const removeColors = ({ layers, isRemoved }) => {
     .forEach((style) => style.delete('color'));
 };
 
+const isUnreadableOnPaper = (color) => contrastOf(color, 'ffffff') < MINIMUM_CONTRAST;
+
 // Light text needs the dark background behind it. Where that is not written, the light color is
 // left out too; and where a light color is left out on a dark background, so is a dark one, for Word
 // then shows the text in white. `behind` is what is written behind an element: 'dark', 'light', or
@@ -408,9 +417,9 @@ const dropHiddenColors = ({ styles, elements }) => {
     });
 
     if (behind === 'lost') {
-      removeColors({ layers, isRemoved: isLightColor });
+      removeColors({ layers, isRemoved: isUnreadableOnPaper });
       if (isLost && colored && colored.behind !== 'dark') {
-        removeColors({ layers: colored.layers, isRemoved: isLightColor });
+        removeColors({ layers: colored.layers, isRemoved: isUnreadableOnPaper });
       }
     }
     if (behind === 'dark' && layers?.lostColor) {

@@ -11,7 +11,14 @@ import { parseDataUrl, downloadAndCacheImage, buildImage, measureImage } from '.
 
 import namespaces from '../namespaces';
 import { buildMath, isEquation } from '../utils/math';
-import { hex3ToHex, isColorCode, isLightColor, fixupColorCode } from '../utils/color-conversion';
+import {
+  MINIMUM_CONTRAST,
+  contrastOf,
+  fixupColorCode,
+  hex3ToHex,
+  isColorCode,
+  isLightColor,
+} from '../utils/color-conversion';
 import {
   pixelToEMU,
   pixelRegex,
@@ -665,26 +672,6 @@ const textIndentOf = ({ vNode, attributes, docxDocumentInstance }) => {
     docxDocumentInstance,
   });
 };
-
-const isLightColor = (hexColor) => {
-  const [red, green, blue] = hexColor.match(/../g).map((channel) => Number.parseInt(channel, 16));
-  return 0.299 * red + 0.587 * green + 0.114 * blue > 186;
-};
-
-// The contrast of two colors, from 1 (the same) to 21, as WCAG 2 defines it.
-const contrastOf = (...hexColors) => {
-  const [darker, lighter] = hexColors
-    .map((hexColor) => {
-      const [red, green, blue] = hexColor.match(/../g).map((channel) => {
-        const value = Number.parseInt(channel, 16) / 255;
-        return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-      });
-      return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
-    })
-    .toSorted((left, right) => left - right);
-  return (lighter + 0.05) / (darker + 0.05);
-};
-const MINIMUM_CONTRAST = 2;
 
 // Dark inherited text on a dark background is written without its color: Word then shows it in white.
 // White on white stays, it is a way to hide text on purpose.

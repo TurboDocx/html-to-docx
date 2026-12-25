@@ -110,3 +110,19 @@ export const isLightColor = (hexColor) => {
   const [red, green, blue] = hexColor.match(/../g).map((channel) => Number.parseInt(channel, 16));
   return 0.299 * red + 0.587 * green + 0.114 * blue > 186;
 };
+
+// The contrast of two colors, from 1 (the same) to 21, as WCAG 2 defines it.
+export const contrastOf = (...hexColors) => {
+  const [darker, lighter] = hexColors
+    .map((hexColor) => {
+      const [red, green, blue] = hexColor.match(/../g).map((channel) => {
+        const value = Number.parseInt(channel, 16) / 255;
+        return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+    })
+    .toSorted((left, right) => left - right);
+  return (lighter + 0.05) / (darker + 0.05);
+};
+// Below this, text cannot be read.
+export const MINIMUM_CONTRAST = 2;

@@ -347,6 +347,7 @@ describe('CSS resolver - values the library cannot read', () => {
       '.a { background: var(--b); color: #fff !important }',
       '<p class="a">t</p>',
     ],
+    ['a cyan text', '.a { background: var(--b); color: #00ffff }', '<p class="a">t</p>'],
     ['a picture', '.a { background-image: url(a.png); color: #fff }', '<p class="a">t</p>'],
     [
       'a gradient that ends in a color',
