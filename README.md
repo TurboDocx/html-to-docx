@@ -513,7 +513,7 @@ instead).
 text or comment) of the HTML it is applied to. A step is one element looked at
 while matching a selector; a selector that names a tag, class or id the HTML does not contain
 costs nothing. The declarations written may add up to 500 characters for each
-node, and a stylesheet with thousands of syntax errors is not read. Past a limit
+node, and a large stylesheet with hundreds of syntax errors is not read. Past a limit
 the whole stylesheet is left out and the document
 is converted without it, so CSS you did not write cannot hold up a conversion.
 Bootstrap 5 on a page built with its classes takes about 200 steps per node.

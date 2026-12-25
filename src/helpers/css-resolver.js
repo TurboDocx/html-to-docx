@@ -45,8 +45,8 @@ import {
 // Bootstrap on a page built with it takes about 200, and the characters written.
 const STEPS_PER_NODE = 20000;
 const CHARACTERS_PER_NODE = 500;
-// css-tree goes through the whole stylesheet again for each error in it.
-const CHARACTERS_READ_FOR_ERRORS = 1e8;
+// For each error css-tree splits the whole stylesheet into lines; a line costs about 20 characters.
+const ERROR_COST = 1e8;
 const tooCostly = new Error('The stylesheet costs too much to apply');
 
 const spend = ({ budget, steps }) => {
@@ -233,10 +233,11 @@ const canMatch = ({ selectorNode, names }) =>
     );
 
 const parseStylesheet = (cssText) => {
-  const budget = { left: CHARACTERS_READ_FOR_ERRORS };
+  const budget = { left: ERROR_COST };
+  const steps = cssText.length + 20 * cssText.split('\n').length;
   return parse(cssText, {
     onParseError: () => {
-      spend({ budget, steps: cssText.length });
+      spend({ budget, steps });
     },
   });
 };
