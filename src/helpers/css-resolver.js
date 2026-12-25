@@ -46,7 +46,7 @@ import {
 const STEPS_PER_NODE = 20000;
 const CHARACTERS_PER_NODE = 500;
 // css-tree goes through the whole stylesheet again for each error in it.
-const CHARACTERS_READ_FOR_ERRORS = 5e8;
+const CHARACTERS_READ_FOR_ERRORS = 1e8;
 const tooCostly = new Error('The stylesheet costs too much to apply');
 
 const spend = ({ budget, steps }) => {
