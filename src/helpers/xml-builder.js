@@ -722,23 +722,39 @@ const isLightColor = (hexColor) => {
   const [red, green, blue] = hexColor.match(/../g).map((channel) => Number.parseInt(channel, 16));
   return 0.299 * red + 0.587 * green + 0.114 * blue > 186;
 };
-const backgroundOf = (style) =>
-  Object.entries(style || {}).findLast(
-    ([key, value]) =>
-      ['background', 'background-color'].includes(key) && !colorlessColors.includes(value)
-  )?.[1];
 
-// A background that cannot be read, such as `none`, is written as black.
-const isWrittenAsBlack = (background) => Boolean(background) && !isColorCode(background);
+// The contrast of two colors, from 1 (the same) to 21, as WCAG 2 defines it.
+const contrastOf = (...hexColors) => {
+  const [darker, lighter] = hexColors
+    .map((hexColor) => {
+      const [red, green, blue] = hexColor.match(/../g).map((channel) => {
+        const value = Number.parseInt(channel, 16) / 255;
+        return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+    })
+    .toSorted((left, right) => left - right);
+  return (lighter + 0.05) / (darker + 0.05);
+};
+const MINIMUM_CONTRAST = 2;
 
-// Whether text of `color` can be read on `vNode`. The background of any other element is not
-// written: what is in it is on white paper.
+// The background a style writes, if any. One that cannot be read, such as `none`, is black.
+const writtenBackground = (style) => {
+  const [, background] =
+    Object.entries(style || {}).findLast(
+      ([key, value]) =>
+        ['background', 'background-color'].includes(key) && !colorlessColors.includes(value)
+    ) || [];
+  return background && fixupColorCode(background);
+};
+
+// Whether text of an inherited `color` can be read on `vNode`. The background of any other element
+// is not written: what is in it is on white paper.
 const writesBackground = /^(?:p|pre|h[1-6]|ul|ol|li|tr|td|th|span|a)$/;
 const canInheritColor = ({ vNode, color }) => {
-  const background = writesBackground.test(vNode.tagName) && backgroundOf(vNode.properties?.style);
-  return isLightColor(fixupColorCode(color))
-    ? Boolean(background) && !isLightColor(fixupColorCode(background))
-    : !isWrittenAsBlack(background);
+  const background =
+    writesBackground.test(vNode.tagName) && writtenBackground(vNode.properties?.style);
+  return contrastOf(fixupColorCode(color), background || 'ffffff') >= MINIMUM_CONTRAST;
 };
 
 // Cascades a container's inheritable text styles onto its children, as CSS does. browserLayout
@@ -1358,13 +1374,15 @@ const modifiedStyleAttributesBuilder = (docxDocumentInstance, vNode, attributes,
     }
   }
 
-  // Text without a color is white on black in Word.
+  // Dark inherited text on a dark background: without a color Word shows it in white. White on white
+  // stays, it is a way to hide text on purpose.
+  const ownStyle = vNode?.properties?.style;
+  const background = browserLayout && !ownStyle?.color && writtenBackground(ownStyle);
   if (
-    browserLayout &&
-    !vNode?.properties?.style?.color &&
+    background &&
     modifiedAttributes.color &&
-    isWrittenAsBlack(backgroundOf(vNode?.properties?.style)) &&
-    !isLightColor(modifiedAttributes.color)
+    !isLightColor(background) &&
+    contrastOf(modifiedAttributes.color, background) < MINIMUM_CONTRAST
   ) {
     delete modifiedAttributes.color;
   }

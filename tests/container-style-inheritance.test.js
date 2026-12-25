@@ -427,3 +427,52 @@ describe('a dark color and a background that cannot be read, with browserLayout'
     expect(colorOf(runsWithText(xml, 'x')[0])).toBe('333333');
   });
 });
+
+describe('an inherited color that cannot be read where it arrives, with browserLayout', () => {
+  const colorOfX = async (html) => {
+    const [run] = runsWithText(await bodyXml(html), 'x');
+    return colorOf(run)?.toLowerCase();
+  };
+
+  test.each([
+    ['cyan on paper', '<div style="color:#00ffff"><p>x</p></div>'],
+    ['light gray on paper', '<div style="color:#c0c0c0"><p>x</p></div>'],
+    ['navy on navy', '<div style="color:#003366"><p style="background-color:#003366">x</p></div>'],
+    ['white on orange', '<div style="color:#fff"><p style="background:orange">x</p></div>'],
+    [
+      'white on the last of two backgrounds',
+      '<div style="color:#fff"><p style="background-color:#003366;background:#ffffff">x</p></div>',
+    ],
+  ])('%s is not written', async (_, html) => {
+    await expect(colorOfX(html)).resolves.toBeUndefined();
+  });
+
+  test.each([
+    ['ff6600', '<div style="color:#ff6600"><p>x</p></div>'],
+    ['808080', '<div style="color:#808080"><p>x</p></div>'],
+    ['ff0000', '<div style="color:#ff0000"><p style="background:none">x</p></div>'],
+    ['ffffff', '<div style="color:#ffffff"><p style="background-color:#003366">x</p></div>'],
+    [
+      'ffffff',
+      '<div style="color:#ffffff"><p style="background:#003366;background-color:transparent">x</p></div>',
+    ],
+  ])('%s is written where it can be read: %s', async (color, html) => {
+    await expect(colorOfX(html)).resolves.toBe(color);
+  });
+
+  test.each([
+    ['a span', '<p style="color:#ffffff"><span style="background:#ffffff">x</span></p>'],
+    [
+      'a cell',
+      '<table><tr style="color:#ffffff"><td style="background:#ffffff">x</td></tr></table>',
+    ],
+  ])('text hidden on purpose, white on white in %s, stays hidden', async (_, html) => {
+    await expect(colorOfX(html)).resolves.toBe('ffffff');
+  });
+
+  test('a color and background of the same element are written as they are', async () => {
+    await expect(colorOfX('<p style="color:#ffffff;background:#ffffff">x</p>')).resolves.toBe(
+      'ffffff'
+    );
+  });
+});
