@@ -126,6 +126,13 @@ describe('values of the newer options', () => {
   test.each([
     ['a field', '<w:fldSimple w:instr="DATE"/>'],
     ['a paragraph', '<w:p/>'],
+    ['a CDATA section', '<![CDATA[]]&gt;&lt;w:fldSimple w:instr="DATE"/&gt;&lt;![CDATA[]]>'],
+    ['a comment', '<!--DATE-->'],
+    ['a processing instruction', '<?word DATE?>'],
+    [
+      'an equation under another prefix',
+      '<q:oMath xmlns:q="http://schemas.openxmlformats.org/officeDocument/2006/math"/>',
+    ],
     ['a field in run properties', '<m:r><w:rPr><w:fldSimple w:instr="DATE"/></w:rPr></m:r>'],
     ['an element inside a run property', '<m:r><w:rPr><w:b><w:p/></w:b></w:rPr></m:r>'],
     [
@@ -136,7 +143,7 @@ describe('values of the newer options', () => {
     const converter = () => `<m:oMath><m:r><m:t>x</m:t></m:r>${markup}</m:oMath>`;
     const xml = await quickly('<p>t <math><mi>plain</mi></math></p>', { math: { converter } });
     expect(xml).toContain('plain');
-    expect(xml).not.toMatch(/fldSimple|oMath>/);
+    expect(xml).not.toMatch(/fldSimple|oMath>|DATE/);
   });
 
   test('run properties from a converter are kept', async () => {
