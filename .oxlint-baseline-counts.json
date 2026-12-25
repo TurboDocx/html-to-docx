@@ -475,7 +475,7 @@
   },
   "sort-imports": {
     "src/docx-document.js": 3,
-    "src/helpers/xml-builder.js": 4,
+    "src/helpers/xml-builder.js": 3,
     "src/html-to-docx.js": 1,
     "src/schemas/styles.js": 1,
     "src/utils/options-utils.js": 1,
