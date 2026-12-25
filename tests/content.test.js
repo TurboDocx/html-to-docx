@@ -522,8 +522,10 @@ describe('table cells', () => {
         html: '<td><span>a</span><b>b</b> c</td>',
         cell: `tcPr p{${PLAIN} r{rPr t"a"}} p{${PLAIN} r{rPr{b} t"b"}} p{${PLAIN} r{rPr t" c"}}`,
       },
-      // A block inside a div in a cell loses its text today.
-      { html: '<td><div>a<p>b</p></div></td>', cell: `tcPr p{${PLAIN} r{rPr t"a"} r{rPr}}` },
+      {
+        html: '<td><div>a<p>b</p></div></td>',
+        cell: `tcPr p{${PLAIN} r{rPr t"a"}} p{${PLAIN} r{rPr t"b"}}`,
+      },
       {
         html: '<td style="vertical-align: middle">a</td>',
         cell: `tcPr{vAlign[val=center]} p{${PLAIN} r{rPr t"a"}}`,

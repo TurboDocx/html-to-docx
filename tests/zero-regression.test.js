@@ -90,14 +90,19 @@ const withValidityFixes = (expected, actual) => {
   return [...differences(expectedRest, actualRest), ...stillNull];
 };
 
-// An unescaped "<" that opens no tag made 1.23.3 write a blank document. The text is now kept, so for
-// that input the document part must hold it and every other part must still match.
-const BLANKED_BY_1_23_3 = new Map([['<p><>&"</p>', '<>&"']]);
+// Text 1.23.3 lost, by document. It is now kept, so the document part must hold it and every other
+// part must still match.
+const LOST_BY_1_23_3 = new Map([
+  // An unescaped "<" that opens no tag made it write a blank document.
+  ['tests/html-parser.test.js#30', '<>&"'],
+  // It wrote a <div> in a table cell as one paragraph, without the table in it.
+  ['tests/nested-tables.test.js#50', 'inside div in td'],
+]);
 
 const withKeptText = (entry, expected, actual) => {
   const { [DOCUMENT]: _expectedDocument, ...expectedRest } = expected.parts;
   const { [DOCUMENT]: actualDocument, ...actualRest } = actual.parts;
-  const text = JSON.stringify(BLANKED_BY_1_23_3.get(entry.html))
+  const text = JSON.stringify(LOST_BY_1_23_3.get(entry.name))
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
     .replaceAll('>', '&gt;');
@@ -117,7 +122,7 @@ const compare = async (entry) => {
   return {
     error:
       actual.error === expected.error ? 'same' : { expected: expected.error, actual: actual.error },
-    differences: BLANKED_BY_1_23_3.has(entry.html)
+    differences: LOST_BY_1_23_3.has(entry.name)
       ? withKeptText(entry, expected, actual)
       : withValidityFixes(expected, actual),
   };

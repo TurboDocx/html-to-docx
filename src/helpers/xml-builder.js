@@ -4346,6 +4346,92 @@ const cellContentWidth = (attributes) => {
   return attributes.maximumWidth > 0 && width > 0 ? width : undefined;
 };
 
+// Containers whose blocks a cell lays out one after another, as it does its own.
+const CELL_CONTAINER_TAGS = new Set([
+  'div',
+  'section',
+  'article',
+  'aside',
+  'header',
+  'footer',
+  'main',
+  'nav',
+]);
+
+// Blocks a container loses where it is written as one paragraph.
+const LOST_IN_PARAGRAPH_TAGS = new Set([
+  ...CELL_CONTAINER_TAGS,
+  'p',
+  'h1',
+  'h2',
+  'h3',
+  'h4',
+  'h5',
+  'h6',
+  'ul',
+  'ol',
+  'table',
+  'figure',
+]);
+
+const CELL_BLOCK_TAGS = new Set([...LOST_IN_PARAGRAPH_TAGS, 'blockquote', 'pre', 'hr', 'dl']);
+const isCellBlock = (node) => CELL_BLOCK_TAGS.has(node.tagName);
+
+// Whether a node holds text, a no-break space included, or an image or equation.
+const hasContent = (node) => {
+  if (isVText(node)) return /[^ \t\r\n\f]/.test(node.text);
+  if (!isVNode(node)) return false;
+  return ['img', 'svg', 'math'].includes(node.tagName) || node.children.some(hasContent);
+};
+
+// What a cell lays out for one of its children: the child itself or, for a container with blocks a
+// paragraph cannot hold, those blocks and the text between them, in order (issue #301).
+const cellBlocksOf = ({ vNode, docxDocumentInstance }) => {
+  if (
+    !isVNode(vNode) ||
+    !CELL_CONTAINER_TAGS.has(vNode.tagName) ||
+    !vNode.children.some(
+      (childVNode) => LOST_IN_PARAGRAPH_TAGS.has(childVNode.tagName) && hasContent(childVNode)
+    )
+  ) {
+    return [vNode];
+  }
+
+  cascadeStyles({
+    parentVNode: vNode,
+    childVNodes: vNode.children.filter(isCellBlock),
+    docxDocumentInstance,
+  });
+
+  const blocks = [];
+  let inlineVNodes = [];
+  // Text keeps the container's text styles but not its box, which would repeat a margin for every
+  // paragraph.
+  const endParagraph = () => {
+    if (inlineVNodes.some((node) => hasContent(node) || node.tagName === 'br')) {
+      const style = pickInheritedStyles(vNode.properties.style) || {};
+      blocks.push(new VNode(vNode.tagName, { ...vNode.properties, style }, inlineVNodes));
+    }
+    inlineVNodes = [];
+  };
+  vNode.children.forEach((childVNode) => {
+    if (isCellBlock(childVNode)) {
+      endParagraph();
+      blocks.push(...cellBlocksOf({ vNode: childVNode, docxDocumentInstance }));
+    } else {
+      inlineVNodes.push(childVNode);
+    }
+  });
+  endParagraph();
+
+  // Its page breaks are paragraphs of their own, as in the body.
+  const { 'page-break-before': before, 'page-break-after': after } = vNode.properties.style || {};
+  if (before === 'always')
+    blocks.unshift(new VNode('p', { style: { 'page-break-before': before } }));
+  if (after) blocks.push(new VNode('p', { style: { 'page-break-after': after } }));
+  return blocks;
+};
+
 const buildTableCell = async (
   vNode,
   attributes,
@@ -4603,8 +4689,11 @@ const buildTableCell = async (
   // edge and Word/LibreOffice collapse the two borders into one heavier line).
   let cellHasContent = false;
   if (vNodeHasChildren(vNode)) {
-    for (let index = 0; index < vNode.children.length; index++) {
-      const childVNode = vNode.children[index];
+    const cellBlocks = vNode.children.flatMap((childVNode) =>
+      cellBlocksOf({ vNode: childVNode, docxDocumentInstance })
+    );
+    for (let index = 0; index < cellBlocks.length; index++) {
+      const childVNode = cellBlocks[index];
       if (isVNode(childVNode) && childVNode.tagName === 'img') {
         const imageFragment = await buildImage(
           docxDocumentInstance,
