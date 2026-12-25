@@ -359,7 +359,7 @@ const buildTextShadow = () =>
     .up();
 
 // CSS line-height values in absolute length units (px, pt, cm, in).
-const absoluteLineHeightRegex = /^\s*\d*\.?\d+\s*(px|pt|cm|in)\s*$/i;
+const absoluteLineHeightRegex = /^\s*(?:\d+(?:\.\d+)?|\.\d+)\s*(px|pt|cm|in)\s*$/i;
 
 // A unitless or percentage line-height is a MULTIPLE of a single line, and is
 // written with lineRule="auto", where w:line counts 240ths of a line: 1.5 is
@@ -397,7 +397,7 @@ const fixupLineHeight = (lineHeight) => {
 // `Nrem` is N times the document's default font size, a height like an
 // absolute px or pt one, so it is a minimum height. Returns undefined for any
 // other value.
-const emLineHeightRegex = /^\s*(\d*\.?\d+)\s*(r?em)\s*$/i;
+const emLineHeightRegex = /^\s*(\d+(?:\.\d+)?|\.\d+)\s*(r?em)\s*$/i;
 const resolveEmLineHeight = ({ lineHeight, documentFontSize }) => {
   const matchedParts = emLineHeightRegex.exec(String(lineHeight));
   if (!matchedParts) return undefined;
@@ -584,7 +584,7 @@ const fixupMargin = (marginString) => {
 // percentage, `auto`, `em`) and anything negative instead of guessing. A bare
 // `0` is the one unitless length CSS allows, and callers need it to cancel an
 // inherited default, so it is kept.
-const absoluteLengthRegex = /^(\d*\.?\d+)\s*(px|pt|cm|in)?$/i;
+const absoluteLengthRegex = /^(\d+(?:\.\d+)?|\.\d+)\s*(px|pt|cm|in)?$/i;
 
 // eslint-disable-next-line consistent-return
 const absoluteLengthToTWIP = (lengthString) => {

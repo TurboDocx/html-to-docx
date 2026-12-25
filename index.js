@@ -54,7 +54,10 @@ const minifyHTMLString = async ({ htmlString, keepMath }) => {
     }
   );
 
-  const minifiedHTMLString = await minifyOrKeep(protectedHTMLString);
+  // The minifier takes very long to read very long whitespace.
+  const minifiedHTMLString = await minifyOrKeep(
+    protectedHTMLString.replaceAll(/\s+/g, (spaces) => spaces.slice(0, 1000))
+  );
 
   return minifiedHTMLString.replaceAll(
     new RegExp(`<span data-math="${placeholderId}:(\\d+)"></span>`, 'g'),

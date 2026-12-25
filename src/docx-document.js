@@ -43,6 +43,7 @@ import {
 } from './constants';
 import ListStyleBuilder from './utils/list';
 import { fontFamilyToTableObject } from './utils/font-family-conversion';
+import { escapeXml, removeNotAllowedInXML } from './utils/xml-escape';
 
 function generateContentTypesFragments(contentTypesXML, type, objects) {
   if (objects && Array.isArray(objects)) {
@@ -193,7 +194,7 @@ function sectionReferencesXML({ section, document, isFirstSection }) {
     // The document's own part keeps the type the document gave it (headerType /
     // footerType); a section's own part is its default.
     const partType = !ownId && documentOwn && documentOwn.type ? documentOwn.type : 'default';
-    return id ? `<w:${type}Reference r:id="rId${id}" w:type="${partType}"/>` : '';
+    return id ? `<w:${type}Reference r:id="rId${id}" w:type="${escapeXml(partType)}"/>` : '';
   };
   return (
     reference({
@@ -480,8 +481,7 @@ class DocxDocument {
     // never written twice.
     let referencesSeen = false;
     let titleSeen = false;
-    return documentXML
-      .toString({ prettyPrint: true })
+    return removeNotAllowedInXML(documentXML.toString({ prettyPrint: true }))
       .replace(/<w:tdxSectionReferences w:val="(\d+)"\/>/g, (_match, index) => {
         const section = this.sections[Number(index)];
         if (!section) return '';
@@ -596,7 +596,7 @@ class DocxDocument {
       }
     });
 
-    return fontTableXML.toString({ prettyPrint: true });
+    return removeNotAllowedInXML(fontTableXML.toString({ prettyPrint: true }));
   }
 
   generateThemeXML() {
@@ -730,7 +730,7 @@ class DocxDocument {
     numberingXML.root().import(abstractNumberingFragments);
     numberingXML.root().import(numberingFragments);
 
-    return numberingXML.toString({ prettyPrint: true });
+    return removeNotAllowedInXML(numberingXML.toString({ prettyPrint: true }));
   }
 
   // eslint-disable-next-line class-methods-use-this
@@ -756,7 +756,10 @@ class DocxDocument {
       );
       this.appendRelationships(xmlFragment.root(), rels);
 
-      return { fileName, xmlString: xmlFragment.toString({ prettyPrint: true }) };
+      return {
+        fileName,
+        xmlString: removeNotAllowedInXML(xmlFragment.toString({ prettyPrint: true })),
+      };
     });
 
     return relationshipXMLStrings;
