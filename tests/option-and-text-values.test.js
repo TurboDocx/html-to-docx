@@ -64,6 +64,7 @@ describe('characters XML does not allow', () => {
 
 describe('long values', () => {
   const LONG = 60_000;
+
   test.each([
     ['spaces in a style', `<p style="text-align:${' '.repeat(LONG)}x">t</p>`],
     ['spaces in text', `<p>a${' '.repeat(LONG)}b</p>`],

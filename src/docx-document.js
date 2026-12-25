@@ -1,6 +1,7 @@
 import { create, fragment } from 'xmlbuilder2';
 import { nanoid } from 'nanoid';
 import { parseDataUrl, isSVG, convertSVGtoPNG, parseSVGDimensions } from './utils/image';
+import { escapeXml, removeNotAllowedInXML } from './utils/xml-escape';
 
 // Track if we've already warned about missing sharp (show once per process)
 let sharpMissingWarningShown = false;
@@ -43,7 +44,6 @@ import {
 } from './constants';
 import ListStyleBuilder from './utils/list';
 import { fontFamilyToTableObject } from './utils/font-family-conversion';
-import { escapeXml, removeNotAllowedInXML } from './utils/xml-escape';
 
 function generateContentTypesFragments(contentTypesXML, type, objects) {
   if (objects && Array.isArray(objects)) {
