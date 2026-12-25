@@ -718,6 +718,53 @@ const textIndentOf = ({ vNode, attributes, docxDocumentInstance }) => {
   });
 };
 
+const isLightColor = (hexColor) => {
+  const [red, green, blue] = hexColor.match(/../g).map((channel) => Number.parseInt(channel, 16));
+  return 0.299 * red + 0.587 * green + 0.114 * blue > 186;
+};
+
+// The contrast of two colors, from 1 (the same) to 21, as WCAG 2 defines it.
+const contrastOf = (...hexColors) => {
+  const [darker, lighter] = hexColors
+    .map((hexColor) => {
+      const [red, green, blue] = hexColor.match(/../g).map((channel) => {
+        const value = Number.parseInt(channel, 16) / 255;
+        return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+    })
+    .toSorted((left, right) => left - right);
+  return (lighter + 0.05) / (darker + 0.05);
+};
+const MINIMUM_CONTRAST = 2;
+
+// Dark inherited text on a dark background is written without its color: Word then shows it in white.
+// White on white stays, it is a way to hide text on purpose.
+const isDarkOnDark = ({ color, background }) =>
+  Boolean(color && background) &&
+  !isLightColor(background) &&
+  contrastOf(color, background) < MINIMUM_CONTRAST;
+
+// The background a style writes, if any. One that cannot be read, such as `none`, is black.
+const writtenBackground = (style) => {
+  const [, background] =
+    Object.entries(style || {}).findLast(
+      ([key, value]) =>
+        ['background', 'background-color'].includes(key) && !colorlessColors.includes(value)
+    ) || [];
+  return background && fixupColorCode(background);
+};
+
+// Whether text of an inherited `color` can be read on `vNode`. The background of any other element
+// is not written: what is in it is on white paper.
+const writesBackground =
+  /^(?:p|pre|h[1-6]|ul|ol|li|tr|td|th|span|a|b|strong|i|em|u|ins|s|strike|del|sub|sup|mark|code)$/;
+const canInheritColor = ({ vNode, color }) => {
+  const background =
+    writesBackground.test(vNode.tagName) && writtenBackground(vNode.properties?.style);
+  return contrastOf(fixupColorCode(color), background || 'ffffff') >= MINIMUM_CONTRAST;
+};
+
 // Cascades a container's inheritable text styles onto its children, as CSS does. browserLayout
 // only: 1.23.3 dropped them. Font sizes become absolute on the way down, so that an em or a
 // percentage scales the size of the element it is in, once.
@@ -746,6 +793,8 @@ const cascadeStyles = ({ parentVNode, childVNodes, docxDocumentInstance }) => {
     }
   }
 
+  const { color, ...inheritedWithoutColor } = inherited;
+
   childVNodes
     .filter((childVNode) => isVNode(childVNode))
     .forEach((vNode) => {
@@ -759,7 +808,10 @@ const cascadeStyles = ({ parentVNode, childVNodes, docxDocumentInstance }) => {
         });
         ownStyle['font-size'] = `${(ownFontSize || inheritedFontSize) / 2}pt`;
       }
-      applyInheritedStyles({ vNode, inherited });
+      applyInheritedStyles({
+        vNode,
+        inherited: color && !canInheritColor({ vNode, color }) ? inheritedWithoutColor : inherited,
+      });
     });
 };
 
@@ -1328,6 +1380,15 @@ const modifiedStyleAttributesBuilder = (docxDocumentInstance, vNode, attributes,
     if (firstLine && firstLine < docxDocumentInstance.availableDocumentSpace) {
       modifiedAttributes.indentation = { ...modifiedAttributes.indentation, firstLine };
     }
+  }
+
+  const ownStyle = vNode?.properties?.style;
+  if (
+    browserLayout &&
+    !ownStyle?.color &&
+    isDarkOnDark({ color: modifiedAttributes.color, background: writtenBackground(ownStyle) })
+  ) {
+    delete modifiedAttributes.color;
   }
 
   // paragraph only
@@ -1939,11 +2000,22 @@ const buildRun = async (vNode, attributes, docxDocumentInstance) => {
         // ancestor paragraph's color when both are present. The bold/italic
         // semantic from the tag itself comes in via tempAttributes earlier in
         // the spread.
-        const tempRunPropertiesFragment = buildRunProperties({
+        const runAttributes = {
           ...attributes,
           ...tempAttributes,
           ...formattingFragmentAttributes,
-        });
+        };
+        if (
+          layoutOf(docxDocumentInstance).browserLayout &&
+          !formattingFragmentAttributes.color &&
+          isDarkOnDark({
+            color: runAttributes.color,
+            background: formattingFragmentAttributes.backgroundColor,
+          })
+        ) {
+          delete runAttributes.color;
+        }
+        const tempRunPropertiesFragment = buildRunProperties(runAttributes);
         tempRunFragment.import(tempRunPropertiesFragment);
         importFragments(tempRunFragment, textFragments);
         runFragmentsArray.push(tempRunFragment);
@@ -2290,10 +2362,6 @@ const linkStyleValues = {
   'font-style': (value) => /^(?:italic|oblique|normal)$/i.test(value),
   'font-weight': (value) => /^(?:bold|bolder|normal|lighter|[1-9]\d{2})$/i.test(value),
 };
-const isLightColor = (hexColor) => {
-  const [red, green, blue] = hexColor.match(/../g).map((channel) => Number.parseInt(channel, 16));
-  return 0.299 * red + 0.587 * green + 0.114 * blue > 186;
-};
 const linkDecorationKeys = new Set(['text-decoration', 'text-decoration-line']);
 
 // browserLayout: the attributes of a link's text, with what the link's own style asks for. A value
@@ -2329,12 +2397,17 @@ const linkAttributes = ({ vNode, attributes, docxDocumentInstance }) => {
   const [, decoration] =
     Object.entries(style).findLast(([key]) => linkDecorationKeys.has(key)) || [];
 
+  const linked = modifiedStyleAttributesBuilder(
+    docxDocumentInstance,
+    new VNode('a', { style: understood }),
+    attributes
+  );
+  // Without a color the text has the blue of the Hyperlink style.
+  if (!linked.color && isDarkOnDark({ color: '0000ff', background: linked.backgroundColor })) {
+    linked.color = 'ffffff';
+  }
   return {
-    ...modifiedStyleAttributesBuilder(
-      docxDocumentInstance,
-      new VNode('a', { style: understood }),
-      attributes
-    ),
+    ...linked,
     ...(/^none$/i.test(decoration) && { noUnderline: true }),
   };
 };
@@ -4490,10 +4563,11 @@ const buildTableCell = async (
 
     // style attribute is given to table cell
     if (vNode.properties.style) {
-      modifiedAttributes = {
-        ...modifiedAttributes,
-        ...modifiedStyleAttributesBuilder(docxDocumentInstance, vNode, modifiedAttributes),
-      };
+      modifiedAttributes = modifiedStyleAttributesBuilder(
+        docxDocumentInstance,
+        vNode,
+        modifiedAttributes
+      );
       fixupTableCellBorder(
         vNode,
         modifiedAttributes,
