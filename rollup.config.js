@@ -57,6 +57,12 @@ const libraryConfig = {
     'lru-cache',
     'htmlparser2',
     'sharp',
+    // CSS stylesheet resolver deps. Externalized (like htmlparser2 et al.) so
+    // they are required from node_modules at runtime.
+    'css-select',
+    'css-tree/generator',
+    'css-tree/parser',
+    'domutils',
   ],
   plugins: [
     resolve(),
@@ -89,6 +95,10 @@ const libraryConfig = {
         jszip: 'JSZip',
         xmlbuilder2: 'xmlbuilder2',
         'html-entities': 'htmlEntities',
+        'css-select': 'cssSelect',
+        'css-tree/generator': 'csstreeGenerator',
+        'css-tree/parser': 'csstreeParser',
+        domutils: 'domutils',
       },
       banner,
     },

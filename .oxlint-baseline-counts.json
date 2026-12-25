@@ -424,7 +424,7 @@
   "prefer-object-has-own": {
     "index.js": 2,
     "src/helpers/html-parser.js": 2,
-    "src/helpers/xml-builder.js": 7,
+    "src/helpers/xml-builder.js": 5,
     "src/utils/list.js": 1,
     "src/vdom/index.js": 3
   },
@@ -475,7 +475,7 @@
   },
   "sort-imports": {
     "src/docx-document.js": 3,
-    "src/helpers/xml-builder.js": 4,
+    "src/helpers/xml-builder.js": 3,
     "src/html-to-docx.js": 1,
     "src/schemas/styles.js": 1,
     "src/utils/options-utils.js": 1,

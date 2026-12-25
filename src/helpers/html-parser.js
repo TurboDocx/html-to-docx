@@ -12,6 +12,7 @@
 import * as htmlparser2 from 'htmlparser2';
 import { decode } from 'html-entities';
 import { VNode, VText } from '../vdom/index.js';
+import { applyStylesheet } from './css-resolver.js';
 
 // ============================================================================
 // Property Info System
@@ -388,6 +389,12 @@ function convertHTML(options, html) {
 
   const converter = createConverter(VNode, VText, opts);
   const tags = parseHTML(htmlString);
+
+  // Embedded <style> tags need the option too (an empty string will do), so that existing documents
+  // do not change.
+  if (typeof opts.css === 'string') {
+    applyStylesheet({ dom: tags, css: opts.css });
+  }
 
   let convertedHTML;
   if (tags.length === 0) {

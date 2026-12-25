@@ -5,7 +5,6 @@
 /* eslint-disable no-plusplus */
 /* eslint-disable no-else-return */
 import { fragment } from 'xmlbuilder2';
-import colorNames from 'color-name';
 import { cloneDeep } from 'lodash';
 import { VNode, isVNode, isVText } from '../vdom/index';
 import { parseDataUrl, downloadAndCacheImage, buildImage, measureImage } from '../utils/image';
@@ -13,13 +12,12 @@ import { parseDataUrl, downloadAndCacheImage, buildImage, measureImage } from '.
 import namespaces from '../namespaces';
 import { buildMath, isEquation } from '../utils/math';
 import {
-  rgbToHex,
-  hslToHex,
-  hslRegex,
-  rgbRegex,
-  hexRegex,
-  hex3Regex,
+  MINIMUM_CONTRAST,
+  contrastOf,
+  fixupColorCode,
   hex3ToHex,
+  isColorCode,
+  isLightColor,
 } from '../utils/color-conversion';
 import {
   pixelToEMU,
@@ -104,49 +102,6 @@ const isTextDecorationLine = (line) =>
 
 const isTextDecorationStyle = (style) =>
   ['solid', 'dotted', 'double', 'dashed', 'wavy'].includes(style);
-
-const isColorCode = (colorCode) =>
-  Object.prototype.hasOwnProperty.call(colorNames, colorCode.toLowerCase()) ||
-  rgbRegex.test(colorCode) ||
-  hslRegex.test(colorCode) ||
-  hexRegex.test(colorCode) ||
-  hex3Regex.test(colorCode);
-
-// eslint-disable-next-line eslint-js/consistent-return
-const fixupColorCode = (colorCodeString) => {
-  if (Object.prototype.hasOwnProperty.call(colorNames, colorCodeString.toLowerCase())) {
-    const [red, green, blue] = colorNames[colorCodeString.toLowerCase()];
-
-    return rgbToHex(red, green, blue);
-  } else if (rgbRegex.test(colorCodeString)) {
-    const matchedParts = colorCodeString.match(rgbRegex);
-    const red = matchedParts[1];
-    const green = matchedParts[2];
-    const blue = matchedParts[3];
-
-    return rgbToHex(red, green, blue);
-  } else if (hslRegex.test(colorCodeString)) {
-    const matchedParts = colorCodeString.match(hslRegex);
-    const hue = matchedParts[1];
-    const saturation = matchedParts[2];
-    const luminosity = matchedParts[3];
-
-    return hslToHex(hue, saturation, luminosity);
-  } else if (hexRegex.test(colorCodeString)) {
-    const matchedParts = colorCodeString.match(hexRegex);
-
-    return matchedParts[1];
-  } else if (hex3Regex.test(colorCodeString)) {
-    const matchedParts = colorCodeString.match(hex3Regex);
-    const red = matchedParts[1];
-    const green = matchedParts[2];
-    const blue = matchedParts[3];
-
-    return hex3ToHex(red, green, blue);
-  } else {
-    return '000000';
-  }
-};
 
 // Whether a conversion lays out as a browser does (the browserLayout option), for helpers that
 // otherwise only see the text or attributes they build.
@@ -717,26 +672,6 @@ const textIndentOf = ({ vNode, attributes, docxDocumentInstance }) => {
     docxDocumentInstance,
   });
 };
-
-const isLightColor = (hexColor) => {
-  const [red, green, blue] = hexColor.match(/../g).map((channel) => Number.parseInt(channel, 16));
-  return 0.299 * red + 0.587 * green + 0.114 * blue > 186;
-};
-
-// The contrast of two colors, from 1 (the same) to 21, as WCAG 2 defines it.
-const contrastOf = (...hexColors) => {
-  const [darker, lighter] = hexColors
-    .map((hexColor) => {
-      const [red, green, blue] = hexColor.match(/../g).map((channel) => {
-        const value = Number.parseInt(channel, 16) / 255;
-        return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-      });
-      return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
-    })
-    .toSorted((left, right) => left - right);
-  return (lighter + 0.05) / (darker + 0.05);
-};
-const MINIMUM_CONTRAST = 2;
 
 // Dark inherited text on a dark background is written without its color: Word then shows it in white.
 // White on white stays, it is a way to hide text on purpose.
