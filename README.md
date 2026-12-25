@@ -436,6 +436,7 @@ By default the converter writes what 1.23.3 wrote. Pass `browserLayout: true` to
 
 - paragraph `margin-top` / `margin-bottom`, CSS `line-height`, `em` / `rem` font sizes, `font-weight` below 600 as not bold, `font-style: italic`, paragraph borders, tab characters (see below) and line breaks inside `<pre>`;
 - `<hr>` as a horizontal line (see below);
+- no empty paragraph for a doctype or a comment;
 - table cell `padding`, table `margin-left` indent, `table-layout: fixed`, `<thead>` rows repeated at the top of every page, and `data-no-spacing-after`;
 - floating tables and pictures, picture crop, border and transparency, and alt text on the drawing itself (see below);
 - text styles (`color`, `font-*`, `line-height`, `text-align`, `text-shadow`, `text-transform`) set on a container such as `<div>`, `<section>` or `<table>` are inherited by its content;

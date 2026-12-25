@@ -65,6 +65,24 @@ const horizontalRule = (indentation = '') =>
     '',
   ].join('\n');
 
+const doctypes = {
+  reason: 'With browserLayout, a doctype is not an empty paragraph (#191)',
+  part: 'word/document.xml',
+  cases: [
+    'example/example.js#0',
+    'example/example-alignments.js#0',
+    'example/example-heading-styles.js#0',
+    'example/example-inline-svg.js#0',
+    'example/example-inline-svg.js#1',
+    'example/example-node.js#0',
+    'example/example-svg.js#0',
+    'example/example-svg.js#1',
+    'example/example-table-in-list.js#0',
+    'tests/image-measurement.test.js#1',
+    'tests/list-multiple-paragraphs.test.js#17',
+  ].flatMap((document) => inBothLayouts(document)),
+};
+
 const keptText = {
   reason: 'HTML that the minifier rejects keeps its text, instead of a blank document (#286)',
   part: 'word/document.xml',
@@ -111,6 +129,12 @@ const inTwoSections = ({ text, after = '' }) => ({
 });
 
 const intendedDifferences = [
+  {
+    ...doctypes,
+    // The first paragraph of the body, when its one run is empty.
+    from: /(?<=^ {2}<w:body>\n) {4}<w:p>\n {6}<w:pPr>\n {8}<w:spacing w:lineRule="auto">\n {6}<w:r>\n {8}<w:rPr>\n {8}<w:t xml:space="preserve">\n(?= {4}<)/gm,
+    to: '',
+  },
   { ...eastAsianFonts, part: 'word/document.xml' },
   { ...eastAsianFonts, part: 'word/header1.xml' },
   {
