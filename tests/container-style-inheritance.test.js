@@ -471,6 +471,28 @@ describe('an inherited color that cannot be read where it arrives, with browserL
     await expect(colorOfX(html)).resolves.toBe('ffffff');
   });
 
+  test.each([
+    ['light text', '<div style="color:#fff"><p><a href="https://a.co" style="B">x</a></p></div>'],
+    ['dark text', '<p style="color:#333333"><a href="https://a.co" style="B">x</a></p>'],
+    ['text without a color', '<p><a href="https://a.co" style="B">x</a></p>'],
+  ])('a link with a dark background in %s is white, not blue', async (_, html) => {
+    await expect(colorOfX(html.replace('B', 'background:#003366'))).resolves.toBe('ffffff');
+    await expect(colorOfX(html.replace('B', 'background:#ffeecc'))).resolves.not.toBe('ffffff');
+  });
+
+  test.each(['b', 'code', 'mark'])('a <%s> directly in a container is readable', async (tag) => {
+    const html = `<div style="color:#333333"><${tag} style="background:#000000">x</${tag}></div>`;
+    await expect(colorOfX(html)).resolves.toBeUndefined();
+  });
+
+  test.each([
+    '<p style="color:#333333"><span style="background:#000000">x</span></p>',
+    '<p style="color:#333333"><b style="background:#000000">x</b></p>',
+  ])('without browserLayout nothing changes: %s', async (html) => {
+    const xml = await bodyXml(html, { browserLayout: false });
+    expect(colorOf(runsWithText(xml, 'x')[0])).toBe('333333');
+  });
+
   test('a color and background of the same element are written as they are', async () => {
     await expect(colorOfX('<p style="color:#ffffff;background:#ffffff">x</p>')).resolves.toBe(
       'ffffff'

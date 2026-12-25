@@ -757,7 +757,8 @@ const writtenBackground = (style) => {
 
 // Whether text of an inherited `color` can be read on `vNode`. The background of any other element
 // is not written: what is in it is on white paper.
-const writesBackground = /^(?:p|pre|h[1-6]|ul|ol|li|tr|td|th|span|a)$/;
+const writesBackground =
+  /^(?:p|pre|h[1-6]|ul|ol|li|tr|td|th|span|a|b|strong|i|em|u|ins|s|strike|del|sub|sup|mark|code)$/;
 const canInheritColor = ({ vNode, color }) => {
   const background =
     writesBackground.test(vNode.tagName) && writtenBackground(vNode.properties?.style);
@@ -2396,12 +2397,17 @@ const linkAttributes = ({ vNode, attributes, docxDocumentInstance }) => {
   const [, decoration] =
     Object.entries(style).findLast(([key]) => linkDecorationKeys.has(key)) || [];
 
+  const linked = modifiedStyleAttributesBuilder(
+    docxDocumentInstance,
+    new VNode('a', { style: understood }),
+    attributes
+  );
+  // Without a color the text has the blue of the Hyperlink style.
+  if (!linked.color && isDarkOnDark({ color: '0000ff', background: linked.backgroundColor })) {
+    linked.color = 'ffffff';
+  }
   return {
-    ...modifiedStyleAttributesBuilder(
-      docxDocumentInstance,
-      new VNode('a', { style: understood }),
-      attributes
-    ),
+    ...linked,
     ...(/^none$/i.test(decoration) && { noUnderline: true }),
   };
 };
