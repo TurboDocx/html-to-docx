@@ -267,8 +267,9 @@ describe('CSS resolver - values the library cannot read', () => {
     'inherit',
     'currentColor',
     'banana',
-    'hsl(200 50% 40%)',
-    'rgba(255, 0, 0, .5)',
+    'rgb(1 2)',
+    'hsl(none 50% 40%)',
+    '#12345',
     'var(--brand)',
   ])('color: %s is dropped and an earlier color stays', (value) => {
     expect(styleFor({ css: `p { color: #ff0000; } .a { color: ${value}; }` }).color).toBe(
@@ -289,14 +290,38 @@ describe('CSS resolver - values the library cannot read', () => {
   });
 
   test.each([
-    ['color', 'rgb(255,0,0)'],
     ['color', 'RED'],
+    ['color', '#036'],
     ['background', 'transparent'],
-    ['background', '#fff url(a.png)'],
-    ['background-color', 'hsl(200,50%,40%)'],
     ['font-size', '1.5em'],
   ])('%s: %s is kept', (property, value) => {
     expect(styleFor({ css: `p { ${property}: ${value}; }` })[property]).toBe(value);
+  });
+
+  test.each([
+    ['rgb(255,0,0)', '#ff0000'],
+    ['rgb(255 0 0)', '#ff0000'],
+    ['rgb(100% 0% 0% / 100%)', '#ff0000'],
+    ['rgb(999, 0, 0)', '#ff0000'],
+    ['hsl(120,100%,50%)', '#00ff00'],
+    ['hsla(120deg 100% 50% / 1)', '#00ff00'],
+    ['rgba(255,255,255,.9)', '#ffffff'],
+    ['rgba(0,0,0,.05)', '#f2f2f2'],
+    ['#00000080', '#7f7f7f'],
+    ['#f00f', '#ff0000'],
+    ['#0000', 'transparent'],
+    ['Transparent', 'transparent'],
+    ['rgba(0,0,0,0)', 'transparent'],
+  ])('the color %s is written as %s, as it looks on paper', (value, expected) => {
+    expect(styleFor({ css: `p { color: ${value}; background-color: ${value} }` })).toStrictEqual({
+      color: expected,
+      'background-color': expected,
+    });
+  });
+
+  test('of a background, only the color is written', () => {
+    const css = `p { background: url("${'a'.repeat(5000)}") no-repeat center / auto #036 }`;
+    expect(styleFor({ css })).toStrictEqual({ background: '#036' });
   });
 
   // White text on a background that is left out would be white on white.
@@ -322,6 +347,15 @@ describe('CSS resolver - values the library cannot read', () => {
       '.a { background: var(--b); color: #fff !important }',
       '<p class="a">t</p>',
     ],
+    ['a picture', '.a { background-image: url(a.png); color: #fff }', '<p class="a">t</p>'],
+    [
+      'a gradient that ends in a color',
+      '.a { background: linear-gradient(rgba(0,0,0,.5), #ffffff); color: #fff }',
+      '<p class="a">t</p>',
+    ],
+    ['a <div>', '.b { background: #036 } p { color: #fff }', '<div class="b"><p>t</p></div>'],
+    ['a <ul>', 'ul { background: #036 } p { color: #fff }', '<ul><li><p>t</p></li></ul>'],
+    ['an inline <div>', 'p { color: #fff }', '<div style="background-color: #036"><p>t</p></div>'],
   ])('a light color is dropped with the background of %s', (_, css, html) => {
     expect(styleFor({ css, html })).not.toHaveProperty('color');
   });
@@ -344,8 +378,36 @@ describe('CSS resolver - values the library cannot read', () => {
       '<div><p>t</p></div>',
     ],
     ['`none` was dropped', 'p { background: none; color: #fff }', '<p>t</p>'],
+    [
+      'the row behind it has a background',
+      'tr { background: #036 } td { background: var(--b) } p { color: #fff }',
+      '<table><tr><td><p>t</p></td></tr></table>',
+    ],
+    [
+      'the background behind it is light too',
+      'div { background: #fff } p { color: #fff }',
+      '<div><p>t</p></div>',
+    ],
   ])('a light color is kept when %s', (_, css, html) => {
     expect(styleFor({ css, html }).color).toBe('#fff');
+  });
+
+  test('a light color goes when an element in it loses its background', () => {
+    const html = '<table><tr class="h"><th>t</th></tr></table>';
+    const css = '.h { color: #fff } .h th { background: linear-gradient(red, blue) }';
+    expect(styleOf(findNode(convertHTML({ css }, html), 'tr'))).not.toHaveProperty('color');
+  });
+
+  test('a color on the background of a link or a <strong> is kept', () => {
+    const css = 'a, strong { background: #036; color: #fff }';
+    const vtree = convertHTML({ css }, '<p><a href="#">t</a><strong>t</strong></p>');
+    expect(styleOf(findNode(vtree, 'a')).color).toBe('#fff');
+    expect(styleOf(findNode(vtree, 'strong')).color).toBe('#fff');
+  });
+
+  test('a dark color does not stand in for one that is lost on a dark background', () => {
+    const css = 'p { color: #333 } .a { background: #222; color: var(--light) }';
+    expect(styleFor({ css })).toStrictEqual({ background: '#222' });
   });
 
   test('a dark color is kept when its background is dropped', () => {
@@ -403,6 +465,23 @@ describe('CSS resolver - shorthands, !important and :root', () => {
     expect(style).toStrictEqual({ color: 'red', 'text-align': 'center' });
   });
 
+  test('an !important shorthand removes every longhand it covers', () => {
+    const css = 'p { margin-left: 80px } p { margin: 0 !important }';
+    const html = '<p style="margin-top: 5px; font-size: 9pt">t</p>';
+    expect(styleOf(findNode(convertHTML({ css }, html), 'p'))).toStrictEqual({
+      margin: '0',
+      'font-size': '9pt',
+    });
+  });
+
+  test('an inline !important beats one in a stylesheet', () => {
+    const css = 'p { color: #ff0000 !important; margin-left: 9px !important }';
+    const html = '<p style="color: #00ff00 !important; margin: 0 !important">t</p>';
+    const style = styleOf(findNode(convertHTML({ css }, html), 'p'));
+    expect(style.color).toMatch(/^#00ff00/);
+    expect(style).not.toHaveProperty('margin-left');
+  });
+
   test(':root is the <html> element, not the top of a fragment', () => {
     const css = ':root { color: black; } p { color: red; }';
     expect(styleAttribute({ css, html: '<p>t</p>' })).toBe('color: red; ');
@@ -426,6 +505,28 @@ describe('CSS resolver - what a stylesheet may cost', () => {
   test('a stylesheet that writes too much on every element is not applied', () => {
     const css = `p { color: blue; } p { font-family: ${'a'.repeat(50000)}; }`;
     expect(colorOfFirst({ css })).toBeUndefined();
+  });
+
+  test('a stylesheet with too many errors to read is not applied', () => {
+    const css = `p { color: #ff0000 } ${'p{a}'.repeat(40000)}`;
+    expect(styleOf(findNode(convertHTML({ css }, '<p>t</p>'), 'p'))).toStrictEqual({});
+  });
+
+  test('a stylesheet with some errors is applied', () => {
+    const css = `${'p{a}'.repeat(300)} p { color: #ff0000 }`;
+    expect(styleOf(findNode(convertHTML({ css }, '<p>t</p>'), 'p')).color).toBe('#ff0000');
+  });
+
+  test('a long value on many elements is not applied', () => {
+    const css = `p { font-family: ${'a'.repeat(9000)} }`;
+    const vtree = convertHTML({ css }, `<div>${'<p>t</p>'.repeat(500)}</div>`);
+    expect(styleOf(findNode(vtree, 'p'))).toStrictEqual({});
+  });
+
+  test('rules that search a long attribute are not applied', () => {
+    const css = `p { color: #ff0000 } ${'[title*="b"] { color: #ff0000 }'.repeat(2000)}`;
+    const vtree = convertHTML({ css }, `<p title="${'a'.repeat(100000)}">t</p>`);
+    expect(styleOf(findNode(vtree, 'p'))).toStrictEqual({});
   });
 
   test('a rule for a name the document does not hold costs nothing', () => {

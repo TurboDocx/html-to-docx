@@ -96,8 +96,6 @@ const isTextDecorationLine = (line) =>
 const isTextDecorationStyle = (style) =>
   ['solid', 'dotted', 'double', 'dashed', 'wavy'].includes(style);
 
-// eslint-disable-next-line eslint-js/consistent-return
-
 // Whether a conversion lays out as a browser does (the browserLayout option), for helpers that
 // otherwise only see the text or attributes they build.
 const layoutOf = (docxDocumentInstance) => ({
