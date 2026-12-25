@@ -5,7 +5,6 @@
 /* eslint-disable no-plusplus */
 /* eslint-disable no-else-return */
 import { fragment } from 'xmlbuilder2';
-import colorNames from 'color-name';
 import { cloneDeep } from 'lodash';
 import { VNode, isVNode, isVText } from '../vdom/index';
 import { parseDataUrl, downloadAndCacheImage, buildImage, measureImage } from '../utils/image';
@@ -13,13 +12,12 @@ import { parseDataUrl, downloadAndCacheImage, buildImage, measureImage } from '.
 import namespaces from '../namespaces';
 import { buildMath, isEquation } from '../utils/math';
 import {
-  rgbToHex,
-  hslToHex,
-  hslRegex,
-  rgbRegex,
-  hexRegex,
-  hex3Regex,
+  MINIMUM_CONTRAST,
+  contrastOf,
+  fixupColorCode,
   hex3ToHex,
+  isColorCode,
+  isLightColor,
 } from '../utils/color-conversion';
 import {
   pixelToEMU,
@@ -104,49 +102,6 @@ const isTextDecorationLine = (line) =>
 
 const isTextDecorationStyle = (style) =>
   ['solid', 'dotted', 'double', 'dashed', 'wavy'].includes(style);
-
-const isColorCode = (colorCode) =>
-  Object.prototype.hasOwnProperty.call(colorNames, colorCode.toLowerCase()) ||
-  rgbRegex.test(colorCode) ||
-  hslRegex.test(colorCode) ||
-  hexRegex.test(colorCode) ||
-  hex3Regex.test(colorCode);
-
-// eslint-disable-next-line eslint-js/consistent-return
-const fixupColorCode = (colorCodeString) => {
-  if (Object.prototype.hasOwnProperty.call(colorNames, colorCodeString.toLowerCase())) {
-    const [red, green, blue] = colorNames[colorCodeString.toLowerCase()];
-
-    return rgbToHex(red, green, blue);
-  } else if (rgbRegex.test(colorCodeString)) {
-    const matchedParts = colorCodeString.match(rgbRegex);
-    const red = matchedParts[1];
-    const green = matchedParts[2];
-    const blue = matchedParts[3];
-
-    return rgbToHex(red, green, blue);
-  } else if (hslRegex.test(colorCodeString)) {
-    const matchedParts = colorCodeString.match(hslRegex);
-    const hue = matchedParts[1];
-    const saturation = matchedParts[2];
-    const luminosity = matchedParts[3];
-
-    return hslToHex(hue, saturation, luminosity);
-  } else if (hexRegex.test(colorCodeString)) {
-    const matchedParts = colorCodeString.match(hexRegex);
-
-    return matchedParts[1];
-  } else if (hex3Regex.test(colorCodeString)) {
-    const matchedParts = colorCodeString.match(hex3Regex);
-    const red = matchedParts[1];
-    const green = matchedParts[2];
-    const blue = matchedParts[3];
-
-    return hex3ToHex(red, green, blue);
-  } else {
-    return '000000';
-  }
-};
 
 // Whether a conversion lays out as a browser does (the browserLayout option), for helpers that
 // otherwise only see the text or attributes they build.
@@ -404,7 +359,7 @@ const buildTextShadow = () =>
     .up();
 
 // CSS line-height values in absolute length units (px, pt, cm, in).
-const absoluteLineHeightRegex = /^\s*\d*\.?\d+\s*(px|pt|cm|in)\s*$/i;
+const absoluteLineHeightRegex = /^\s*(?:\d+(?:\.\d+)?|\.\d+)\s*(px|pt|cm|in)\s*$/i;
 
 // A unitless or percentage line-height is a MULTIPLE of a single line, and is
 // written with lineRule="auto", where w:line counts 240ths of a line: 1.5 is
@@ -442,7 +397,7 @@ const fixupLineHeight = (lineHeight) => {
 // `Nrem` is N times the document's default font size, a height like an
 // absolute px or pt one, so it is a minimum height. Returns undefined for any
 // other value.
-const emLineHeightRegex = /^\s*(\d*\.?\d+)\s*(r?em)\s*$/i;
+const emLineHeightRegex = /^\s*(\d+(?:\.\d+)?|\.\d+)\s*(r?em)\s*$/i;
 const resolveEmLineHeight = ({ lineHeight, documentFontSize }) => {
   const matchedParts = emLineHeightRegex.exec(String(lineHeight));
   if (!matchedParts) return undefined;
@@ -545,7 +500,7 @@ const resolveFontSize = ({ fontSizeString, docxDocumentInstance, inheritedFontSi
   const value = String(fontSizeString).trim().toLowerCase();
 
   let resolvedFontSize;
-  const emMatch = value.match(/^(\d*\.?\d+)(r?em)$/);
+  const emMatch = value.match(/^(\d+(?:\.\d+)?|\.\d+)(r?em)$/);
   if (emMatch) {
     resolvedFontSize =
       Number(emMatch[1]) * (emMatch[2] === 'rem' ? documentFontSize : baseFontSize);
@@ -629,7 +584,7 @@ const fixupMargin = (marginString) => {
 // percentage, `auto`, `em`) and anything negative instead of guessing. A bare
 // `0` is the one unitless length CSS allows, and callers need it to cancel an
 // inherited default, so it is kept.
-const absoluteLengthRegex = /^(\d*\.?\d+)\s*(px|pt|cm|in)?$/i;
+const absoluteLengthRegex = /^(\d+(?:\.\d+)?|\.\d+)\s*(px|pt|cm|in)?$/i;
 
 // eslint-disable-next-line consistent-return
 const absoluteLengthToTWIP = (lengthString) => {
@@ -718,6 +673,33 @@ const textIndentOf = ({ vNode, attributes, docxDocumentInstance }) => {
   });
 };
 
+// Dark inherited text on a dark background is written without its color: Word then shows it in white.
+// White on white stays, it is a way to hide text on purpose.
+const isDarkOnDark = ({ color, background }) =>
+  Boolean(color && background) &&
+  !isLightColor(background) &&
+  contrastOf(color, background) < MINIMUM_CONTRAST;
+
+// The background a style writes, if any. One that cannot be read, such as `none`, is black.
+const writtenBackground = (style) => {
+  const [, background] =
+    Object.entries(style || {}).findLast(
+      ([key, value]) =>
+        ['background', 'background-color'].includes(key) && !colorlessColors.includes(value)
+    ) || [];
+  return background && fixupColorCode(background);
+};
+
+// Whether text of an inherited `color` can be read on `vNode`. The background of any other element
+// is not written: what is in it is on white paper.
+const writesBackground =
+  /^(?:p|pre|h[1-6]|ul|ol|li|tr|td|th|span|a|b|strong|i|em|u|ins|s|strike|del|sub|sup|mark|code)$/;
+const canInheritColor = ({ vNode, color }) => {
+  const background =
+    writesBackground.test(vNode.tagName) && writtenBackground(vNode.properties?.style);
+  return contrastOf(fixupColorCode(color), background || 'ffffff') >= MINIMUM_CONTRAST;
+};
+
 // Cascades a container's inheritable text styles onto its children, as CSS does. browserLayout
 // only: 1.23.3 dropped them. Font sizes become absolute on the way down, so that an em or a
 // percentage scales the size of the element it is in, once.
@@ -746,6 +728,8 @@ const cascadeStyles = ({ parentVNode, childVNodes, docxDocumentInstance }) => {
     }
   }
 
+  const { color, ...inheritedWithoutColor } = inherited;
+
   childVNodes
     .filter((childVNode) => isVNode(childVNode))
     .forEach((vNode) => {
@@ -759,7 +743,10 @@ const cascadeStyles = ({ parentVNode, childVNodes, docxDocumentInstance }) => {
         });
         ownStyle['font-size'] = `${(ownFontSize || inheritedFontSize) / 2}pt`;
       }
-      applyInheritedStyles({ vNode, inherited });
+      applyInheritedStyles({
+        vNode,
+        inherited: color && !canInheritColor({ vNode, color }) ? inheritedWithoutColor : inherited,
+      });
     });
 };
 
@@ -825,7 +812,7 @@ const borderWidthToEighthPoints = (token) => {
   if (Object.prototype.hasOwnProperty.call(borderWidthKeywords, token)) {
     return borderWidthKeywords[token] * 6;
   }
-  const match = token.match(/^(\d*\.?\d+)(px|pt|cm|in)?$/);
+  const match = token.match(/^(\d+(?:\.\d+)?|\.\d+)(px|pt|cm|in)?$/);
   if (!match || (!match[2] && Number(match[1]) !== 0)) {
     return undefined;
   }
@@ -893,7 +880,7 @@ const horizontalRuleLine = (style) => {
       property.match(/^border(?:-(top|bottom))?(-(?:width|style|color))?$/) || [];
     if (!name) return;
     // The longhands of the whole border take a value per side: top, right, bottom, left.
-    const values = String(value).match(/[^\s(]+(?:\([^)]*\))?/g) || [];
+    const values = String(value).match(/[^\s(]+(?:\([^()]*\))?/g) || [];
     const perSide = longhand && !side;
     const bySide = { top: perSide ? values[0] : value, bottom: perSide ? values[2] : value };
     (side ? [side] : ['top', 'bottom']).forEach((key) => {
@@ -1330,6 +1317,15 @@ const modifiedStyleAttributesBuilder = (docxDocumentInstance, vNode, attributes,
     }
   }
 
+  const ownStyle = vNode?.properties?.style;
+  if (
+    browserLayout &&
+    !ownStyle?.color &&
+    isDarkOnDark({ color: modifiedAttributes.color, background: writtenBackground(ownStyle) })
+  ) {
+    delete modifiedAttributes.color;
+  }
+
   // paragraph only
   if (options && options.isParagraph) {
     if (isVNode(vNode) && vNode.tagName === 'blockquote') {
@@ -1360,6 +1356,9 @@ const buildFormatting = (htmlTag, options) => {
     case 'ins':
     case 'u':
       return buildUnderline();
+    case 'noUnderline': {
+      return buildUnderline('none');
+    }
     case 'strike':
     case 'del':
     case 's':
@@ -1421,6 +1420,7 @@ const RPR_ATTRIBUTE_ORDER = [
   'ins', //                → <w:u>         (slot 27)
   'u', //                  → <w:u>         (slot 27)
   'textDecoration', //     → <w:u>/<w:strike> — placed at u (slot 27)
+  'noUnderline', //        → <w:u>         (slot 27), after the strike of textDecoration
   'backgroundColor', //    → <w:shd>       (slot 30)
   'sub', //                → <w:vertAlign> (slot 32)
   'sup', //                → <w:vertAlign> (slot 32)
@@ -1544,6 +1544,15 @@ const buildRunProperties = (attributes) => {
     );
     orderedKeys.forEach((key) => {
       const options = {};
+      // A run has one <w:u>: an underline of its own wins over a link's "no underline".
+      if (
+        key === 'noUnderline' &&
+        (!attributes.noUnderline ||
+          attributes.u ||
+          (attributes.textDecoration && attributes.textDecoration.line !== 'line-through'))
+      ) {
+        return;
+      }
       if (key === 'color' || key === 'backgroundColor' || key === 'highlightColor') {
         options.color = attributes[key];
       }
@@ -1926,11 +1935,22 @@ const buildRun = async (vNode, attributes, docxDocumentInstance) => {
         // ancestor paragraph's color when both are present. The bold/italic
         // semantic from the tag itself comes in via tempAttributes earlier in
         // the spread.
-        const tempRunPropertiesFragment = buildRunProperties({
+        const runAttributes = {
           ...attributes,
           ...tempAttributes,
           ...formattingFragmentAttributes,
-        });
+        };
+        if (
+          layoutOf(docxDocumentInstance).browserLayout &&
+          !formattingFragmentAttributes.color &&
+          isDarkOnDark({
+            color: runAttributes.color,
+            background: formattingFragmentAttributes.backgroundColor,
+          })
+        ) {
+          delete runAttributes.color;
+        }
+        const tempRunPropertiesFragment = buildRunProperties(runAttributes);
         tempRunFragment.import(tempRunPropertiesFragment);
         importFragments(tempRunFragment, textFragments);
         runFragmentsArray.push(tempRunFragment);
@@ -1973,6 +1993,11 @@ const buildRun = async (vNode, attributes, docxDocumentInstance) => {
             case 'u':
               tempAttributes.u = true;
               break;
+            case 'ins': {
+              // An <ins> is not underlined here, so in a link it keeps the link's underline.
+              tempAttributes.noUnderline = false;
+              break;
+            }
             case 'sub':
               tempAttributes.sub = true;
               break;
@@ -2260,6 +2285,68 @@ const buildRunOrRuns = async (vNode, attributes, docxDocumentInstance) => {
   }
 };
 
+const linkColorRegex = /^(?:#[0-9a-f]{3}|#[0-9a-f]{6}|[a-z]+|(?:rgb|hsl)\([\d\s.,%]*\))$/i;
+const isLinkColor = (value) =>
+  linkColorRegex.test(value) && isColorCode(value) && /^[0-9a-f]{6}$/i.test(fixupColorCode(value));
+// The values of a link's own style that mean the same wherever the link is.
+const linkStyleValues = {
+  color: isLinkColor,
+  background: isLinkColor,
+  'background-color': isLinkColor,
+  'font-size': (value) => /^[1-9]\d{0,2}(?:\.\d{1,4})?(?:pt|px)$/i.test(value),
+  'font-style': (value) => /^(?:italic|oblique|normal)$/i.test(value),
+  'font-weight': (value) => /^(?:bold|bolder|normal|lighter|[1-9]\d{2})$/i.test(value),
+};
+const linkDecorationKeys = new Set(['text-decoration', 'text-decoration-line']);
+
+// browserLayout: the attributes of a link's text, with what the link's own style asks for. A value
+// that is not read outright (inherit, !important, em, a shorthand) leaves the link as it was.
+// shortcut: a relative size and a line other than `none` are not read, add them when asked for.
+const linkAttributes = ({ vNode, attributes, docxDocumentInstance }) => {
+  const style = vNode.properties && vNode.properties.style;
+  if (!docxDocumentInstance.browserLayout || !style) return attributes;
+
+  const understood = Object.fromEntries(
+    Object.entries(style).filter(
+      ([key, value]) =>
+        Object.hasOwn(linkStyleValues, key) &&
+        typeof value === 'string' &&
+        linkStyleValues[key](value)
+    )
+  );
+  // A link's color and background are chosen for each other: one without the other can hide the text.
+  if (style.color && !understood.color) {
+    delete understood.background;
+    delete understood['background-color'];
+  }
+  if (
+    understood.color &&
+    !understood.background &&
+    !understood['background-color'] &&
+    isLightColor(fixupColorCode(understood.color)) &&
+    isLightColor(attributes.backgroundColor || 'ffffff')
+  ) {
+    return attributes;
+  }
+  // The Hyperlink style underlines, so `none` has to be said on the run. The later declaration wins.
+  const [, decoration] =
+    Object.entries(style).findLast(([key]) => linkDecorationKeys.has(key)) || [];
+
+  const linked = modifiedStyleAttributesBuilder(
+    docxDocumentInstance,
+    new VNode('a', { style: understood }),
+    attributes
+  );
+  // Without a color the text has the blue of the Hyperlink style.
+  if (!linked.color && isDarkOnDark({ color: '0000ff', background: linked.backgroundColor })) {
+    linked.color = 'ffffff';
+  }
+  return {
+    ...linked,
+    ...(/^none$/i.test(decoration) && { noUnderline: true }),
+  };
+};
+
 const buildRunOrHyperLink = async (vNode, attributes, docxDocumentInstance) => {
   if (isVNode(vNode) && vNode.tagName === 'a') {
     const relationshipId = docxDocumentInstance.createDocumentRelationships(
@@ -2270,14 +2357,15 @@ const buildRunOrHyperLink = async (vNode, attributes, docxDocumentInstance) => {
     const hyperlinkFragment = fragment({ namespaceAlias: { w: namespaces.w, r: namespaces.r } })
       .ele('@w', 'hyperlink')
       .att('@r', 'id', `rId${relationshipId}`);
+    const textAttributes = linkAttributes({ vNode, attributes, docxDocumentInstance });
 
     if (vNode.children) {
       for (let idx = 0; idx < vNode.children.length; idx++) {
         const childVNode = vNode.children[idx];
         const modifiedAttributes =
           isVNode(childVNode) && childVNode.tagName === 'img'
-            ? { ...attributes, type: 'picture', description: childVNode.properties.alt }
-            : { ...attributes };
+            ? { ...textAttributes, type: 'picture', description: childVNode.properties.alt }
+            : { ...textAttributes };
         modifiedAttributes.hyperlink = true;
 
         const runFragments = await buildRunOrRuns(
@@ -4410,10 +4498,11 @@ const buildTableCell = async (
 
     // style attribute is given to table cell
     if (vNode.properties.style) {
-      modifiedAttributes = {
-        ...modifiedAttributes,
-        ...modifiedStyleAttributesBuilder(docxDocumentInstance, vNode, modifiedAttributes),
-      };
+      modifiedAttributes = modifiedStyleAttributesBuilder(
+        docxDocumentInstance,
+        vNode,
+        modifiedAttributes
+      );
       fixupTableCellBorder(
         vNode,
         modifiedAttributes,

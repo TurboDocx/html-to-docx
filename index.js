@@ -18,8 +18,11 @@ const COMMENT_OR_MATH_REGEX = /<!--[\s\S]*?(?:-->|$)|<math(?=[\s>/])[\s\S]*?(?:(
 const MINIFY_OPTIONS = { collapseWhitespace: true, removeComments: true };
 
 // A "<" that opens no tag, closing tag, comment or doctype is text, as in "must be < $5" or "a<b</p>".
-// A closing tag cut off at the end of the HTML is still one.
-const BARE_LESS_THAN = /<(?!\/?[a-z][\w:.-]*[\s/>]|\/[a-z][\w:.-]*$|[!?])/gi;
+// A closing tag cut off at the end of the HTML is still one. The parser does read "<b</p>" as a tag,
+// up to the ">": it is text only if that takes nothing else out of a tag, such as an attribute's
+// value or a picture.
+const BARE_LESS_THAN =
+  /<(?!\/?[a-z][\w:.-]*[\s/>]|\/[a-z][\w:.-]*$|[!?])(?:(?![a-z/])|(?=[^<>=]*(?:<\/[a-z][\w:.-]*\s*)?(?:>|$)))/gi;
 
 // The minifier throws on HTML that browsers accept. Losing its whitespace cleanup is better than
 // losing the document, so the last resort is the HTML without minifying it.
@@ -54,7 +57,10 @@ const minifyHTMLString = async ({ htmlString, keepMath }) => {
     }
   );
 
-  const minifiedHTMLString = await minifyOrKeep(protectedHTMLString);
+  // The minifier takes very long to read very long whitespace.
+  const minifiedHTMLString = await minifyOrKeep(
+    protectedHTMLString.replaceAll(/\s+/g, (spaces) => spaces.slice(0, 1000))
+  );
 
   return minifiedHTMLString.replaceAll(
     new RegExp(`<span data-math="${placeholderId}:(\\d+)"></span>`, 'g'),

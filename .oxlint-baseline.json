@@ -241,8 +241,7 @@
     },
     {
       "files": [
-        "src/utils/truthy-check.js",
-        "src/utils/xml-escape.js"
+        "src/utils/truthy-check.js"
       ],
       "rules": {
         "import/prefer-default-export": "off"

@@ -1,9 +1,7 @@
 import { create } from 'xmlbuilder2';
 import namespaces from '../namespaces';
 import { applicationName } from '../constants';
-
-// A file with one of these does not open in Word.
-const notAllowedInXML = /[^\t\n\r\u{20}-\u{D7FF}\u{E000}-\u{FFFD}\u{10000}-\u{10FFFF}]/gu;
+import { removeNotAllowedInXML } from '../utils/xml-escape';
 
 const xmlnsNamespace = 'http://www.w3.org/2000/xmlns/';
 
@@ -47,7 +45,7 @@ const generateCoreXML = (
     .att(namespaces.xsi, 'xsi:type', 'dcterms:W3CDTF')
     .txt(modifiedAt instanceof Date ? modifiedAt.toISOString() : new Date().toISOString());
 
-  return coreProperties.doc().toString({ prettyPrint: true }).replaceAll(notAllowedInXML, '');
+  return removeNotAllowedInXML(coreProperties.doc().toString({ prettyPrint: true }));
 };
 
 export default generateCoreXML;

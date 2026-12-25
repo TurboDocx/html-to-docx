@@ -1,4 +1,4 @@
-/* oxlint-disable node/no-top-level-await, no-await-in-loop, import/no-dynamic-require, func-name-matching, no-console, eslint-js/no-restricted-syntax -- a script, run one case at a time */
+/* oxlint-disable node/no-top-level-await, no-await-in-loop, import/no-dynamic-require, func-name-matching, no-console, node/no-process-env, eslint-js/no-restricted-syntax -- a script, run one case at a time */
 // The private-network check depends on how the package is bundled (see rollup.config.js), and so does
 // running without Node's globals. The Jest tests, running the sources in Node, see neither. Run after
 // a build, on the files users load.
@@ -19,9 +19,10 @@ const PNG = Buffer.from(
 );
 
 const requests = [];
+let redirectTo;
 const server = http.createServer((request, response) => {
   requests.push(request.headers.host.split(':')[0]);
-  const to = new URL(request.url, 'http://localhost').searchParams.get('to');
+  const to = request.url === '/a.png' ? redirectTo : undefined;
   response.writeHead(to ? 302 : 200, to ? { location: to } : {});
   response.end(to ? undefined : PNG);
 });
@@ -41,17 +42,20 @@ http.Agent.prototype.createConnection = function connect(options, ...rest) {
 const CASES = [
   { src: 'http://public.example/a.png', loads: true, reaches: ['public.example'] },
   {
-    src: 'http://public.example/a.png?to=http://other.example/b.png',
+    src: 'http://public.example/a.png',
+    to: 'http://other.example/b.png',
     loads: true,
     reaches: ['public.example', 'other.example'],
   },
   {
-    src: `http://public.example/a.png?to=http://127.0.0.1:${port}/b.png`,
+    src: 'http://public.example/a.png',
+    to: `http://127.0.0.1:${port}/b.png`,
     loads: false,
     reaches: ['public.example'],
   },
   {
-    src: `http://public.example/a.png?to=http://localhost:${port}/b.png`,
+    src: 'http://public.example/a.png',
+    to: `http://localhost:${port}/b.png`,
     loads: false,
     reaches: ['public.example'],
   },
@@ -80,17 +84,53 @@ for (const file of ['html-to-docx.umd.js', 'html-to-docx.esm.js']) {
   const path = `../dist/${file}`;
   const loaded = file.includes('esm') ? await import(path) : require(path);
   const HTMLtoDOCX = loaded.default ?? loaded;
-  for (const { src, allowPrivateNetwork, wrap = 'span', loads, reaches } of CASES) {
+  for (const { src, to, allowPrivateNetwork, wrap = 'span', loads, reaches } of CASES) {
     requests.length = 0;
+    redirectTo = to;
     const docx = await HTMLtoDOCX(`<p><${wrap}>text<img src="${src}"></${wrap}></p>`, null, {
       imageProcessing: { maxRetries: 1, allowPrivateNetwork },
     });
     const zip = await JSZip.loadAsync(docx);
     const xml = await zip.file('word/document.xml').async('string');
-    assert.deepEqual(requests, reaches, `${file}: requests made for ${src}`);
-    assert.equal(xml.includes('<w:drawing'), loads, `${file}: image from ${src}`);
+    assert.deepEqual(requests, reaches, `${file}: requests made for ${src} (to ${to})`);
+    assert.equal(xml.includes('<w:drawing'), loads, `${file}: image from ${src} (to ${to})`);
   }
 }
+
+// A proxy that refuses each connection: the picture is left out, and the document is still written.
+const tunnels = [];
+server.on('connect', (request, socket) => {
+  tunnels.push(request.url);
+  socket.end('HTTP/1.1 502 Bad Gateway\r\n\r\n');
+});
+const proxy = `http://127.0.0.1:${port}`;
+Object.assign(process.env, { https_proxy: proxy, HTTPS_PROXY: proxy, no_proxy: '', NO_PROXY: '' });
+for (const file of ['html-to-docx.umd.js', 'html-to-docx.esm.js']) {
+  const path = `../dist/${file}`;
+  const loaded = file.includes('esm') ? await import(path) : require(path);
+  const HTMLtoDOCX = loaded.default ?? loaded;
+  tunnels.length = 0;
+  const docx = await HTMLtoDOCX(
+    '<p><b>text<img src="https://public.example/a.png"></b></p>',
+    null,
+    {
+      imageProcessing: { maxRetries: 1 },
+    }
+  );
+  assert.ok(docx.length > 0, `${file}: writes the document`);
+  assert.deepEqual(tunnels, ['public.example:443'], `${file}: uses the proxy`);
+}
+
+// Resolvers that do not read a package's `exports`, such as Jest 27's, find main entries only.
+const umd = await readFile(new URL('../dist/html-to-docx.umd.js', import.meta.url), 'utf8');
+const required = [...umd.matchAll(/\brequire\("([^"]+)"\)/g)].map(([, name]) => name);
+assert.ok(required.includes('htmlparser2'), 'the packages the UMD build requires are found');
+assert.deepEqual(
+  required.filter((name) => /^(?:@[^/]+\/)?[^/@]+\//.test(name)),
+  [],
+  'the UMD build requires no file inside a package'
+);
+
 Object.assign(console, { error, warn });
 server.close();
 server.closeAllConnections();

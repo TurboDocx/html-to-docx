@@ -1,8 +1,9 @@
-export const pixelRegex = /([\d.]+)px/i;
-export const percentageRegex = /([\d.]+)%/i;
-export const pointRegex = /([\d.]+)pt/i;
-export const cmRegex = /([\d.]+)cm/i;
-export const inchRegex = /([\d.]+)in/i;
+// Bounded, so that a very long number is read in one go.
+export const pixelRegex = /([\d.]{1,30})px/i;
+export const percentageRegex = /([\d.]{1,30})%/i;
+export const pointRegex = /([\d.]{1,30})pt/i;
+export const cmRegex = /([\d.]{1,30})cm/i;
+export const inchRegex = /([\d.]{1,30})in/i;
 
 export const pixelToEMU = (pixelValue) => Math.round(pixelValue * 9525);
 

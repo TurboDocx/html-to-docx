@@ -1,6 +1,7 @@
 import { create, fragment } from 'xmlbuilder2';
 import { nanoid } from 'nanoid';
 import { parseDataUrl, isSVG, convertSVGtoPNG, parseSVGDimensions } from './utils/image';
+import { escapeXml, removeNotAllowedInXML } from './utils/xml-escape';
 
 // Track if we've already warned about missing sharp (show once per process)
 let sharpMissingWarningShown = false;
@@ -227,7 +228,9 @@ function sectionReferencesXML({ section, document, isFirstSection }) {
     const partType = !ownId && documentOwn && documentOwn.type ? documentOwn.type : 'default';
     return id
       ? pageTypes({ type: partType, isFirstPageOther, isEvenPageOther })
-          .map((pageType) => `<w:${type}Reference r:id="rId${id}" w:type="${pageType}"/>`)
+          .map(
+            (pageType) => `<w:${type}Reference r:id="rId${id}" w:type="${escapeXml(pageType)}"/>`
+          )
           .join('')
       : '';
   };
@@ -334,7 +337,7 @@ class DocxDocument {
     this.tableCellHeadings = Boolean(properties.table && properties.table.cellHeadings);
     // The document editor's layout rules (image caps, exact px borders, cell boxes); stock output when off.
     this.browserLayout = Boolean(properties.browserLayout);
-    this.parserOptions = { browserLayout: this.browserLayout };
+    this.parserOptions = { css: properties.css, browserLayout: this.browserLayout };
     // The fonts of the checklist checkboxes and of the symbol bullets (browserLayout only).
     this.symbolFont = {
       checkbox:
@@ -522,8 +525,7 @@ class DocxDocument {
       hasFirstPage(this) ||
       this.skipsFirstHeaderFooter() ||
       hasFirstTypeBand({ document: this, section });
-    return documentXML
-      .toString({ prettyPrint: true })
+    return removeNotAllowedInXML(documentXML.toString({ prettyPrint: true }))
       .replace(/<w:tdxSectionReferences w:val="(\d+)"\/>/g, (_match, index) => {
         const section = this.sections[Number(index)];
         if (!section) return '';
@@ -646,7 +648,7 @@ class DocxDocument {
       }
     });
 
-    return fontTableXML.toString({ prettyPrint: true });
+    return removeNotAllowedInXML(fontTableXML.toString({ prettyPrint: true }));
   }
 
   generateThemeXML() {
@@ -780,7 +782,7 @@ class DocxDocument {
     numberingXML.root().import(abstractNumberingFragments);
     numberingXML.root().import(numberingFragments);
 
-    return numberingXML.toString({ prettyPrint: true });
+    return removeNotAllowedInXML(numberingXML.toString({ prettyPrint: true }));
   }
 
   // eslint-disable-next-line class-methods-use-this
@@ -806,7 +808,10 @@ class DocxDocument {
       );
       this.appendRelationships(xmlFragment.root(), rels);
 
-      return { fileName, xmlString: xmlFragment.toString({ prettyPrint: true }) };
+      return {
+        fileName,
+        xmlString: removeNotAllowedInXML(xmlFragment.toString({ prettyPrint: true })),
+      };
     });
 
     return relationshipXMLStrings;
@@ -851,6 +856,8 @@ class DocxDocument {
 
   createFont(fontFamily) {
     const fontTableObject = fontFamilyToTableObject(fontFamily, this.font);
+    // Each run holds the name. Those of real fonts are far shorter.
+    fontTableObject.fontName = fontTableObject.fontName.slice(0, 100);
     this.fontTableObjects.push(fontTableObject);
     return fontTableObject.fontName;
   }
