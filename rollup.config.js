@@ -59,18 +59,15 @@ const libraryConfig = {
     'sharp',
     // CSS stylesheet resolver deps. Externalized (like htmlparser2 et al.) so
     // they are required from node_modules at runtime.
+    // css-tree is bundled: only its `exports` name the files used, and not every resolver reads those.
     'css-select',
-    'css-tree/generator',
-    'css-tree/parser',
     'domutils',
   ],
   plugins: [
     resolve(),
     json(),
     commonjs(),
-    // axios picks its Node transport only when it sees the real `process`, not the polyfill. The
-    // private-network check (src/utils/private-network.js) needs that transport.
-    nodePolyfills({ exclude: ['node_modules/axios/**'] }),
+    // No polyfills: this build runs in Node, and axios needs the real `process` and `Buffer`.
     terser({
       mangle: false,
     }),
@@ -96,8 +93,6 @@ const libraryConfig = {
         xmlbuilder2: 'xmlbuilder2',
         'html-entities': 'htmlEntities',
         'css-select': 'cssSelect',
-        'css-tree/generator': 'csstreeGenerator',
-        'css-tree/parser': 'csstreeParser',
         domutils: 'domutils',
       },
       banner,
