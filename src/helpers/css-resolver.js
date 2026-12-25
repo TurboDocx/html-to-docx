@@ -389,6 +389,13 @@ const colorFrom = ({ layers, inline, names }) => {
   return value && fixupColorCode(value);
 };
 
+// Whether a stylesheet has a say in the color of the text that is directly in an element.
+const choosesColor = ({ layers, isWritten }) =>
+  layers &&
+  (isWritten ||
+    layers.lostColor ||
+    [layers.normal, layers.important].some((style) => style.has('color')));
+
 const PAPER = 'ffffff';
 const INK = '000000';
 // What stands in for a color that cannot be read has to be clearer than what an author chose.
@@ -402,28 +409,34 @@ const keepTextReadable = ({ styles, elements }) => {
   const states = new Map();
   elements.forEach((element) => {
     const layers = styles.get(element);
-    // `written` is the color behind the element in the document, and `intended` the one in the
-    // stylesheet: undefined when that is not known.
-    const around = states.get(element.parent) || { written: PAPER, intended: PAPER };
+    // `written` is the background in the document and `color` the text on it; `intended` and
+    // `intendedColor` are those of the stylesheet, undefined when they cannot be read.
+    const around = states.get(element.parent) || {
+      written: PAPER,
+      intended: PAPER,
+      intendedColor: INK,
+    };
     const inline = inlineDeclarations(element.attribs.style || '');
     const background = colorFrom({ layers, inline, names: ['background', 'background-color'] });
     const coversContent = COVERS_ITS_CONTENT.test(element.name);
     const isWritten = coversContent || COVERS_ITS_OWN_TEXT.test(element.name);
     const written = (isWritten && background) || around.written;
     const intended = background || (layers?.lostBackground ? undefined : around.intended);
-    let color = colorFrom({ layers, inline, names: ['color'] }) || around.color;
+    const ownColor = colorFrom({ layers, inline, names: ['color'] });
+    const intendedColor = layers?.lostColor ? undefined : ownColor || around.intendedColor;
+    let color = ownColor || around.color;
 
     const needed = layers?.lostColor ? CONTRAST_FOR_LOST_COLOR : MINIMUM_CONTRAST;
     const isUnreadable = () => contrastOf(color || INK, written) < needed;
     const isHiddenOnPurpose =
-      !layers?.lostColor && intended && contrastOf(color || INK, intended) < MINIMUM_CONTRAST;
+      intended && intendedColor && contrastOf(intendedColor, intended) < MINIMUM_CONTRAST;
     const hasInlineColor = inline.some(({ property }) => property === 'color');
-    const isStyled =
-      isWritten ||
-      layers?.lostColor ||
-      layers?.normal.has('color') ||
-      layers?.important.has('color');
-    if (layers && isStyled && !hasInlineColor && !isHiddenOnPurpose && isUnreadable()) {
+    if (
+      choosesColor({ layers, isWritten }) &&
+      !hasInlineColor &&
+      !isHiddenOnPurpose &&
+      isUnreadable()
+    ) {
       layers.normal.delete('color');
       layers.important.delete('color');
       color = around.color;
@@ -435,6 +448,7 @@ const keepTextReadable = ({ styles, elements }) => {
     states.set(element, {
       written: coversContent ? written : around.written,
       intended,
+      intendedColor,
       // Whether other elements pass their color on depends on the layout.
       color: isWritten ? color : around.color,
     });

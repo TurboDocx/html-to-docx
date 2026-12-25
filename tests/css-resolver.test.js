@@ -438,6 +438,12 @@ describe('CSS resolver - values the library cannot read', () => {
       '#ffffff',
     ],
     [
+      'a light element in one whose lost color became white',
+      'p { background: #036; color: var(--x) } span { background: #f8f9fa }',
+      '<p>a <span>t</span></p>',
+      '#000000',
+    ],
+    [
       'light text on an inline background that is transparent',
       'span { color: #fff; background: var(--x) }',
       '<p><span style="font-size: 11pt; background: transparent;">t</span></p>',
@@ -461,7 +467,7 @@ describe('CSS resolver - values the library cannot read', () => {
       '<p><span>t</span></p>',
       '#fff',
     ],
-  ])('%s', (_, css, html, expected) => {
+  ])('%s', (...[, css, html, expected]) => {
     expect(styleWith({ css, html, tagName: 'span' }).color).toBe(expected);
   });
 
