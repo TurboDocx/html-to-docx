@@ -388,8 +388,8 @@ const removeColors = ({ layers, isRemoved }) => {
 const isUnreadableOnPaper = (color) => contrastOf(color, 'ffffff') < MINIMUM_CONTRAST;
 
 // Light text needs the dark background behind it. Where that is not written, the light color is
-// left out too; and where a light color is left out on a dark background, so is a dark one, for Word
-// then shows the text in white. `behind` is what is written behind an element: 'dark', 'light', or
+// left out too; and where a color that cannot be read is left out on a dark background, white stands
+// in for it. `behind` is what is written behind an element: 'dark', 'light', or
 // 'lost' for a background that is not. `elements` is in document order: an element comes after the
 // ones around it.
 const dropHiddenColors = ({ styles, elements }) => {
@@ -410,11 +410,13 @@ const dropHiddenColors = ({ styles, elements }) => {
     if (background && !isLost) {
       behind = isLightColor(fixupColorCode(background)) ? 'light' : 'dark';
     }
+    const fill = background ? fixupColorCode(background) : around.fill;
     const hasColor = [layers?.normal, layers?.important].some((style) => style?.has('color'));
     const colored = hasColor ? { layers, behind } : around.colored;
     states.set(element, {
       behind: behind === 'dark' && background && !coversContent ? 'lost' : behind,
       colored,
+      fill,
     });
 
     if (behind === 'lost') {
@@ -423,8 +425,12 @@ const dropHiddenColors = ({ styles, elements }) => {
         removeColors({ layers: colored.layers, isRemoved: isUnreadableOnPaper });
       }
     }
+    // Word itself only turns text white on a very dark background.
     if (behind === 'dark' && layers?.lostColor) {
       removeColors({ layers, isRemoved: (color) => !isLightColor(color) });
+      if (!layers.normal.has('color') && contrastOf(fill, 'ffffff') > contrastOf(fill, '000000')) {
+        layers.normal.set('color', '#ffffff');
+      }
     }
   });
 };

@@ -45,6 +45,12 @@ function collectTagNames(vtree) {
 
 const styleOf = (node) => (node && node.properties && node.properties.style) || {};
 
+// The style the first `tagName` of `html` has once `css` is applied.
+const styleWith = ({ css, html, tagName = 'p' }) => {
+  const vtree = convertHTML({ css }, html);
+  return styleOf(findNode(vtree, tagName));
+};
+
 describe('CSS resolver - selector support via convertHTML', () => {
   test('type selector applies to matching element', () => {
     const vtree = convertHTML({ css: 'p { color: red; }' }, '<p>hello</p>');
@@ -396,7 +402,7 @@ describe('CSS resolver - values the library cannot read', () => {
   test('a light color goes when an element in it loses its background', () => {
     const html = '<table><tr class="h"><th>t</th></tr></table>';
     const css = '.h { color: #fff } .h th { background: linear-gradient(red, blue) }';
-    expect(styleOf(findNode(convertHTML({ css }, html), 'tr'))).not.toHaveProperty('color');
+    expect(styleWith({ css, html, tagName: 'tr' })).not.toHaveProperty('color');
   });
 
   test('a color on the background of a link or a <strong> is kept', () => {
@@ -407,8 +413,16 @@ describe('CSS resolver - values the library cannot read', () => {
   });
 
   test('a dark color does not stand in for one that is lost on a dark background', () => {
-    const css = 'p { color: #333 } .a { background: #222; color: var(--light) }';
-    expect(styleFor({ css })).toStrictEqual({ background: '#222' });
+    const css = 'p { color: #333 } .a { background: #444; color: var(--light) }';
+    expect(styleFor({ css })).toStrictEqual({ background: '#444', color: '#ffffff' });
+    const inRow = '<table><tr><td><p class="a">t</p></td></tr></table>';
+    const rowCss = 'tr { background: #444 } p { color: #333 } .a { color: var(--light) }';
+    expect(styleFor({ css: rowCss, html: inRow }).color).toBe('#ffffff');
+  });
+
+  test('a color that is lost on a light background is left to the document', () => {
+    const css = '.a { background: #ffcc00; color: var(--dark) }';
+    expect(styleFor({ css })).toStrictEqual({ background: '#ffcc00' });
   });
 
   test('a dark color is kept when its background is dropped', () => {
@@ -469,7 +483,7 @@ describe('CSS resolver - shorthands, !important and :root', () => {
   test('an !important shorthand removes every longhand it covers', () => {
     const css = 'p { margin-left: 80px } p { margin: 0 !important }';
     const html = '<p style="margin-top: 5px; font-size: 9pt">t</p>';
-    expect(styleOf(findNode(convertHTML({ css }, html), 'p'))).toStrictEqual({
+    expect(styleWith({ css, html })).toStrictEqual({
       margin: '0',
       'font-size': '9pt',
     });
@@ -510,12 +524,12 @@ describe('CSS resolver - what a stylesheet may cost', () => {
 
   test('a stylesheet with too many errors to read is not applied', () => {
     const css = `p { color: #ff0000 } ${'p{a}'.repeat(40000)}`;
-    expect(styleOf(findNode(convertHTML({ css }, '<p>t</p>'), 'p'))).toStrictEqual({});
+    expect(styleWith({ css, html: '<p>t</p>' })).toStrictEqual({});
   });
 
   test('a stylesheet with some errors is applied', () => {
     const css = `${'p{a}'.repeat(300)} p { color: #ff0000 }`;
-    expect(styleOf(findNode(convertHTML({ css }, '<p>t</p>'), 'p')).color).toBe('#ff0000');
+    expect(styleWith({ css, html: '<p>t</p>' }).color).toBe('#ff0000');
   });
 
   test('a long value on many elements is not applied', () => {
