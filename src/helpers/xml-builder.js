@@ -691,19 +691,31 @@ const writtenBackground = (style) => {
 };
 
 // Whether text of an inherited `color` can be read on `vNode`. The background of any other element
-// is not written: what is in it is on white paper.
+// is not written: what is in it is on `backgroundAround`, that of a table cell, or on white paper.
 const writesBackground =
   /^(?:p|pre|h[1-6]|ul|ol|li|tr|td|th|span|a|b|strong|i|em|u|ins|s|strike|del|sub|sup|mark|code)$/;
-const canInheritColor = ({ vNode, color }) => {
+const canInheritColor = ({ vNode, color, backgroundAround }) => {
   const background =
     writesBackground.test(vNode.tagName) && writtenBackground(vNode.properties?.style);
-  return contrastOf(fixupColorCode(color), background || 'ffffff') >= MINIMUM_CONTRAST;
+  return (
+    contrastOf(fixupColorCode(color), background || backgroundAround || 'ffffff') >=
+    MINIMUM_CONTRAST
+  );
+};
+
+// CSS inherits a line-height in % or em as the length it comes to in the element that sets it, and
+// a number as that number. `fontSize` is that element's, in half points.
+const inheritedLineHeight = ({ lineHeight, fontSize }) => {
+  const [, count, unit] = String(lineHeight).match(/^\s*(\d+(?:\.\d+)?|\.\d+)\s*(%|em)\s*$/i) || [];
+  if (!unit) return lineHeight;
+  const multiple = unit === '%' ? count / 100 : Number(count);
+  return `${Number(((multiple * fontSize) / 2).toFixed(2))}pt`;
 };
 
 // Cascades a container's inheritable text styles onto its children, as CSS does. browserLayout
 // only: 1.23.3 dropped them. Font sizes become absolute on the way down, so that an em or a
 // percentage scales the size of the element it is in, once.
-const cascadeStyles = ({ parentVNode, childVNodes, docxDocumentInstance }) => {
+const cascadeStyles = ({ parentVNode, childVNodes, docxDocumentInstance, backgroundAround }) => {
   const inherited = pickInheritedStyles(parentVNode.properties && parentVNode.properties.style);
   if (!inherited || !layoutOf(docxDocumentInstance).browserLayout) return;
 
@@ -714,13 +726,23 @@ const cascadeStyles = ({ parentVNode, childVNodes, docxDocumentInstance }) => {
   if (inheritedFontSize) {
     inherited['font-size'] = `${inheritedFontSize / 2}pt`;
   }
+  const containerFontSize =
+    inheritedFontSize || defaultFontSizeOf({ tagName: parentVNode.tagName, docxDocumentInstance });
+  if (inherited['line-height']) {
+    inherited['line-height'] = inheritedLineHeight({
+      lineHeight: inherited['line-height'],
+      fontSize: containerFontSize,
+    });
+  }
+  // A table does not pass an indent on to its cells.
+  if (['tr', 'td', 'th'].includes(parentVNode.tagName)) {
+    delete inherited['text-indent'];
+  }
   // An em is the container's, not that of the paragraph that inherits the indent.
   if (inherited['text-indent']) {
     const textIndent = textIndentToTWIP({
       textIndent: inherited['text-indent'],
-      fontSize:
-        inheritedFontSize ||
-        defaultFontSizeOf({ tagName: parentVNode.tagName, docxDocumentInstance }),
+      fontSize: containerFontSize,
       docxDocumentInstance,
     });
     if (textIndent !== undefined) {
@@ -745,7 +767,10 @@ const cascadeStyles = ({ parentVNode, childVNodes, docxDocumentInstance }) => {
       }
       applyInheritedStyles({
         vNode,
-        inherited: color && !canInheritColor({ vNode, color }) ? inheritedWithoutColor : inherited,
+        inherited:
+          color && !canInheritColor({ vNode, color, backgroundAround })
+            ? inheritedWithoutColor
+            : inherited,
       });
     });
 };
@@ -3287,7 +3312,12 @@ const buildParagraph = async (vNode, attributes, docxDocumentInstance) => {
         paragraphFragment.import(runOrHyperlinkFragments);
       }
     } else if (vNode.tagName === 'blockquote') {
-      const runFragmentOrFragments = await buildRun(vNode, attributes, docxDocumentInstance);
+      const runFragmentOrFragments = await buildRun(
+        vNode,
+        // 1.23.3 left the quote's own styles out of its text.
+        layoutOf(docxDocumentInstance).browserLayout ? modifiedAttributes : attributes,
+        docxDocumentInstance
+      );
       if (Array.isArray(runFragmentOrFragments)) {
         for (let index = 0; index < runFragmentOrFragments.length; index++) {
           paragraphFragment.import(runFragmentOrFragments[index]);
@@ -4346,6 +4376,38 @@ const cellContentWidth = (attributes) => {
   return attributes.maximumWidth > 0 && width > 0 ? width : undefined;
 };
 
+// The attributes of a cell with its styles, which its paragraphs inherit.
+const cellAttributesOf = ({ vNode, attributes, docxDocumentInstance }) => {
+  const { style } = vNode.properties;
+  if (!style) return attributes;
+  if (docxDocumentInstance.browserLayout && style['line-height']) {
+    const fontSize = resolveFontSize({
+      fontSizeString: style['font-size'],
+      docxDocumentInstance,
+      inheritedFontSize: attributes.fontSize,
+    });
+    style['line-height'] = inheritedLineHeight({
+      lineHeight: style['line-height'],
+      fontSize:
+        fontSize ||
+        attributes.fontSize ||
+        defaultFontSizeOf({ tagName: vNode.tagName, docxDocumentInstance }),
+    });
+  }
+  return modifiedStyleAttributesBuilder(docxDocumentInstance, vNode, attributes);
+};
+
+// A cell's paragraphs take its text styles from its attributes, its lists and tables from here.
+const cascadeToListsAndTables = ({ cellVNode, backgroundAround, docxDocumentInstance }) =>
+  cascadeStyles({
+    parentVNode: cellVNode,
+    childVNodes: cellVNode.children.filter(({ tagName }) =>
+      ['ul', 'ol', 'table'].includes(tagName)
+    ),
+    backgroundAround,
+    docxDocumentInstance,
+  });
+
 const buildTableCell = async (
   vNode,
   attributes,
@@ -4354,7 +4416,8 @@ const buildTableCell = async (
   docxDocumentInstance,
   rowIndexEquivalent,
   columnIndexEquivalent,
-  parentWidth
+  parentWidth,
+  hasOwnStyle
 ) => {
   const tableCellFragment = fragment({ namespaceAlias: { w: namespaces.w } }).ele('@w', 'tc');
   let modifiedAttributes = { ...attributes };
@@ -4496,13 +4559,13 @@ const buildTableCell = async (
       columnIndex.index += parseInt(modifiedAttributes.colSpan) - 1;
     }
 
+    modifiedAttributes = cellAttributesOf({
+      vNode,
+      attributes: modifiedAttributes,
+      docxDocumentInstance,
+    });
     // style attribute is given to table cell
-    if (vNode.properties.style) {
-      modifiedAttributes = modifiedStyleAttributesBuilder(
-        docxDocumentInstance,
-        vNode,
-        modifiedAttributes
-      );
+    if (hasOwnStyle) {
       fixupTableCellBorder(
         vNode,
         modifiedAttributes,
@@ -4593,11 +4656,13 @@ const buildTableCell = async (
   // margins — its own padding, or the table's default. Read before the cell's
   // properties are built, which drop its padding from the attributes.
   const contentWidth = cellContentWidth(modifiedAttributes);
+  const { backgroundColor: backgroundAround } = modifiedAttributes; // dropped from them as well
   const tableCellPropertiesFragment = buildTableCellProperties(modifiedAttributes, parentWidth);
   tableCellFragment.import(tableCellPropertiesFragment);
   if (docxDocumentInstance.browserLayout && contentWidth) {
     modifiedAttributes.maximumWidth = contentWidth;
   }
+  cascadeToListsAndTables({ cellVNode: vNode, backgroundAround, docxDocumentInstance });
   // Track whether the next nested <w:tbl> needs a leading sentinel (without
   // one, the inner table's top border lays out flush against the cell's top
   // edge and Word/LibreOffice collapse the two borders into one heavier line).
@@ -5077,6 +5142,14 @@ const buildTableRow = async (
       ['td', 'th'].includes(childVNode.tagName)
     );
     const maximumColumnWidth = docxDocumentInstance.availableDocumentSpace / tableColumns.length;
+    // Read before the row's styles reach its cells: only a style of its own changes a cell's borders.
+    const styledColumns = new Set(tableColumns.filter(({ properties }) => properties?.style));
+    cascadeStyles({
+      parentVNode: vNode,
+      childVNodes: tableColumns,
+      docxDocumentInstance,
+      backgroundAround: modifiedAttributes.backgroundColor,
+    });
 
     // eslint-disable-next-line eslint-js/no-restricted-syntax
     for (const column of tableColumns) {
@@ -5119,7 +5192,8 @@ const buildTableRow = async (
         docxDocumentInstance,
         rowIndexEquivalent,
         columnIndexEquivalent,
-        tableWidth
+        tableWidth,
+        styledColumns.has(column)
       );
       columnIndex.index++;
 
