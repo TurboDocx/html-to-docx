@@ -241,7 +241,7 @@
     "tests/svg-handling.test.js": 1
   },
   "jsdoc/require-param": {
-    "src/docx-document.js": 4,
+    "src/docx-document.js": 3,
     "src/helpers/html-parser.js": 4,
     "src/helpers/render-document-file.js": 3,
     "src/helpers/xml-builder.js": 3,
@@ -263,7 +263,7 @@
     "tests/table-indent.test.js": 3
   },
   "jsdoc/require-returns": {
-    "src/docx-document.js": 4,
+    "src/docx-document.js": 3,
     "src/helpers/html-parser.js": 5,
     "src/helpers/render-document-file.js": 3,
     "src/helpers/xml-builder.js": 2,
@@ -567,7 +567,7 @@
     "src/utils/image.js": 1
   },
   "unicorn/consistent-function-scoping": {
-    "src/docx-document.js": 2,
+    "src/docx-document.js": 1,
     "src/utils/color-conversion.js": 1
   },
   "unicorn/escape-case": {
