@@ -36,6 +36,11 @@ describe('<hr>', () => {
     ]);
   });
 
+  it('is left out when its style hides it', async () => {
+    const html = '<p>a</p><hr style="display: none"><p>b</p>';
+    await expect(blocks(html)).resolves.toStrictEqual([text('a'), text('b')]);
+  });
+
   it('is drawn in the header and the footer', async () => {
     const { part } = await render({
       headerHTML: '<hr>',

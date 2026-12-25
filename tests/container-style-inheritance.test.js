@@ -499,3 +499,41 @@ describe('an inherited color that cannot be read where it arrives, with browserL
     );
   });
 });
+
+describe('a style of a container that has no value of its own, with browserLayout', () => {
+  const runOf = async (html) => runsWithText(await bodyXml(html), 'text')[0];
+
+  test.each([
+    '<div style="color:inherit;font-family:inherit;font-size:inherit"><p>text</p></div>',
+    '<div style="font-size:calc(1px + 2px)"><p>text</p></div>',
+    '<div style="font-family:var(--font),Arial;color:var(--ink)"><p>text</p></div>',
+    '<div style="color:currentcolor;font-size:unset;font-family:initial"><p>text</p></div>',
+    '<div style="color:red"><div style="color:initial"><p>text</p></div></div>',
+  ])('changes nothing: %s', async (html) => {
+    const [run, plain] = [await runOf(html), await runOf('<div><p>text</p></div>')];
+    expect(fontOf(run)).toBe(fontOf(plain));
+    expect(colorOf(run)).toBe(colorOf(plain));
+    expect(sizeOf(run)).toBe(sizeOf(plain));
+  });
+
+  test.each(['0', '0px', '0%'])('a line height of %s is not passed on', async (lineHeight) => {
+    const xml = await bodyXml(`<div style="line-height:${lineHeight}"><p>text</p></div>`);
+    expect(xml).toBe(await bodyXml('<div><p>text</p></div>'));
+  });
+
+  test.each([
+    '<div style="color:inherit;font-size:inherit;font-family:inherit"><p>text</p></div>',
+    '<div style="color:currentColor;font-size:unset;font-family:unset"><p>text</p></div>',
+    '<p style="color:inherit;font-size:inherit;font-family:inherit">text</p>',
+    '<div style="color:var(--ink);font-size:calc(1em);font-family:var(--font)"><p>text</p></div>',
+  ])('takes the value of the container around it: %s', async (html) => {
+    const outer = 'color:red;font-size:20px;font-family:Arial';
+    const [run, expected] = [
+      await runOf(`<div style="${outer}">${html}</div>`),
+      await runOf(`<div style="${outer}"><p>text</p></div>`),
+    ];
+    expect(fontOf(run)).toBe('Arial');
+    expect(colorOf(run)).toBe(colorOf(expected));
+    expect(sizeOf(run)).toBe(sizeOf(expected));
+  });
+});
