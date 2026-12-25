@@ -110,6 +110,49 @@ const inTwoSections = ({ text, after = '' }) => ({
   },
 });
 
+// The text of `tests/nested-tables.test.js#50`, a table in a <div> in a cell, whose paragraph was empty.
+const tableInCell = (width) =>
+  [
+    '          <w:p>',
+    '            <w:pPr>',
+    '              <w:spacing w:after="0" w:before="0" w:line="20" w:lineRule="exact">',
+    '          <w:tbl>',
+    '            <w:tblPr>',
+    '              <w:tblBorders>',
+    '                <w:top w:color="000000" w:space="0" w:sz="1" w:val="single">',
+    '                <w:bottom w:color="000000" w:space="0" w:sz="1" w:val="single">',
+    '                <w:left w:color="000000" w:space="0" w:sz="1" w:val="single">',
+    '                <w:right w:color="000000" w:space="0" w:sz="1" w:val="single">',
+    '              <w:tblCellMar>',
+    '                <w:top w:type="dxa" w:w="80">',
+    '                <w:bottom w:type="dxa" w:w="80">',
+    '                <w:left w:type="dxa" w:w="160">',
+    '                <w:right w:type="dxa" w:w="160">',
+    '              <w:jc w:val="center">',
+    '            <w:tblGrid>',
+    `              <w:gridCol w:w="${width}">`,
+    '            <w:tr>',
+    '              <w:trPr>',
+    '              <w:tc>',
+    '                <w:tcPr>',
+    '                  <w:tcBorders>',
+    '                    <w:top w:color="000000" w:space="0" w:sz="1" w:val="single">',
+    '                    <w:bottom w:color="000000" w:space="0" w:sz="1" w:val="single">',
+    '                    <w:left w:color="000000" w:space="0" w:sz="1" w:val="single">',
+    '                    <w:right w:color="000000" w:space="0" w:sz="1" w:val="single">',
+    '                <w:p>',
+    '                  <w:pPr>',
+    '                    <w:spacing w:lineRule="auto">',
+    '                  <w:r>',
+    '                    <w:rPr>',
+    '                    <w:t xml:space="preserve">',
+    '                      "inside div in td"',
+    '          <w:p>',
+    '            <w:pPr>',
+    '              <w:spacing w:after="0" w:before="0" w:line="20" w:lineRule="exact">',
+    '',
+  ].join('\n');
+
 const intendedDifferences = [
   { ...eastAsianFonts, part: 'word/document.xml' },
   { ...eastAsianFonts, part: 'word/header1.xml' },
@@ -246,6 +289,24 @@ const intendedDifferences = [
       return `        <w:ind ${indent}>\n`;
     },
   },
+  ...[
+    { variant: 'as given', width: 8640 },
+    { variant: 'browserLayout', width: 8320 },
+    { variant: 'every option', width: 12280 },
+  ].map(({ variant, width }) => ({
+    reason: 'A block in a <div> in a table cell keeps its text (#301)',
+    cases: [`tests/nested-tables.test.js#50 (${variant})`],
+    part: 'word/document.xml',
+    from: [
+      '          <w:p>',
+      '            <w:pPr>',
+      '              <w:spacing w:lineRule="auto">',
+      '            <w:r>',
+      '              <w:rPr>',
+      '',
+    ].join('\n'),
+    to: tableInCell(width),
+  })),
 ];
 
 export default intendedDifferences;
