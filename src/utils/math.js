@@ -196,23 +196,34 @@ const RUN_PROPERTIES = new Set(
   )
 );
 
+const canHold = ({ node, child }) => {
+  if (node.namespaceURI === namespaces.w) {
+    return (
+      node.localName === 'rPr' &&
+      child.namespaceURI === namespaces.w &&
+      RUN_PROPERTIES.has(child.localName)
+    );
+  }
+  if (child.namespaceURI === namespaces.w) return child.localName === 'rPr';
+  // An equation is the root, or the child of a root that is a paragraph of them.
+  const isInside = node.nodeType === 1;
+  if (child.localName === 'oMathPara' && isInside) return false;
+  if (child.localName === 'oMath' && isInside && node.localName !== 'oMathPara') return false;
+  return child.namespaceURI === namespaces.m;
+};
+
 /**
  * Throws when a parsed equation holds anything but math and run properties: the text of an
  * equation is not trusted, and not every converter escapes it.
  * @param {Object} node - DOM node of a parsed xmlbuilder2 fragment
  */
 const assertOnlyMath = (node) => {
-  const inRunProperties = node.namespaceURI === namespaces.w;
   [...(node.childNodes || [])]
-    .filter(({ nodeType }) => nodeType === 1)
+    .filter(({ nodeType }) => nodeType !== 3)
     .forEach((child) => {
-      const isAllowed = inRunProperties
-        ? node.localName === 'rPr' &&
-          child.namespaceURI === namespaces.w &&
-          RUN_PROPERTIES.has(child.localName)
-        : child.namespaceURI === namespaces.m ||
-          (child.namespaceURI === namespaces.w && child.localName === 'rPr');
-      if (!isAllowed) throw new Error(`An equation cannot hold <${child.nodeName}>`);
+      if (child.nodeType !== 1 || !canHold({ node, child })) {
+        throw new Error(`An equation cannot hold ${child.nodeName}`);
+      }
       assertOnlyMath(child);
     });
 };
