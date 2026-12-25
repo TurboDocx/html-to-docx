@@ -144,8 +144,7 @@
     "example/nextjs-example/app/layout.tsx": 1
   },
   "import/prefer-default-export": {
-    "src/utils/truthy-check.js": 1,
-    "src/utils/xml-escape.js": 1
+    "src/utils/truthy-check.js": 1
   },
   "import/unambiguous": {
     ".github/scripts/update-contributors.js": 1,
