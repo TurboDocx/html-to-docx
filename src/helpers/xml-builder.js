@@ -738,6 +738,13 @@ const contrastOf = (...hexColors) => {
 };
 const MINIMUM_CONTRAST = 2;
 
+// Dark inherited text on a dark background is written without its color: Word then shows it in white.
+// White on white stays, it is a way to hide text on purpose.
+const isDarkOnDark = ({ color, background }) =>
+  Boolean(color && background) &&
+  !isLightColor(background) &&
+  contrastOf(color, background) < MINIMUM_CONTRAST;
+
 // The background a style writes, if any. One that cannot be read, such as `none`, is black.
 const writtenBackground = (style) => {
   const [, background] =
@@ -1374,15 +1381,11 @@ const modifiedStyleAttributesBuilder = (docxDocumentInstance, vNode, attributes,
     }
   }
 
-  // Dark inherited text on a dark background: without a color Word shows it in white. White on white
-  // stays, it is a way to hide text on purpose.
   const ownStyle = vNode?.properties?.style;
-  const background = browserLayout && !ownStyle?.color && writtenBackground(ownStyle);
   if (
-    background &&
-    modifiedAttributes.color &&
-    !isLightColor(background) &&
-    contrastOf(modifiedAttributes.color, background) < MINIMUM_CONTRAST
+    browserLayout &&
+    !ownStyle?.color &&
+    isDarkOnDark({ color: modifiedAttributes.color, background: writtenBackground(ownStyle) })
   ) {
     delete modifiedAttributes.color;
   }
@@ -1996,11 +1999,22 @@ const buildRun = async (vNode, attributes, docxDocumentInstance) => {
         // ancestor paragraph's color when both are present. The bold/italic
         // semantic from the tag itself comes in via tempAttributes earlier in
         // the spread.
-        const tempRunPropertiesFragment = buildRunProperties({
+        const runAttributes = {
           ...attributes,
           ...tempAttributes,
           ...formattingFragmentAttributes,
-        });
+        };
+        if (
+          layoutOf(docxDocumentInstance).browserLayout &&
+          !formattingFragmentAttributes.color &&
+          isDarkOnDark({
+            color: runAttributes.color,
+            background: formattingFragmentAttributes.backgroundColor,
+          })
+        ) {
+          delete runAttributes.color;
+        }
+        const tempRunPropertiesFragment = buildRunProperties(runAttributes);
         tempRunFragment.import(tempRunPropertiesFragment);
         importFragments(tempRunFragment, textFragments);
         runFragmentsArray.push(tempRunFragment);

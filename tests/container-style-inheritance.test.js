@@ -390,6 +390,7 @@ describe('a dark color and a background that cannot be read, with browserLayout'
     ['a paragraph', (b) => `<div style="${dark}"><p style="${b}">x</p></div>`],
     ['a heading', (b) => `<div style="${dark}"><h2 style="${b}">x</h2></div>`],
     ['a span', (b) => `<div style="${dark}"><p>a <span style="${b}">x</span></p></div>`],
+    ['a <strong>', (b) => `<div style="${dark}"><p>a <strong style="${b}">x</strong></p></div>`],
     ['a list', (b) => `<div style="${dark}"><ul style="${b}"><li>x</li></ul></div>`],
     ['a list item', (b) => `<ul style="${dark}"><li style="${b}">x</li></ul>`],
     ['a cell', (b) => `<table style="${dark}"><tr><td style="${b}">x</td></tr></table>`],
