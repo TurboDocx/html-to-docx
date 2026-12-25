@@ -141,7 +141,7 @@ describe('CSS stylesheet support - end to end', () => {
       const html = '<table><tr><td class="plain">Cell</td></tr></table><p>Text</p>';
       const css = `
         td { background: #eeeeee; }
-        .plain { background: none; background-color: var(--bg); }
+        .plain { background-color: var(--bg); }
         p { color: inherit; font-size: calc(1rem + 2px); }
       `;
 

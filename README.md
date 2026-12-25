@@ -478,17 +478,19 @@ How it resolves:
   browser ignores what it does not know, when its value uses `var()`, `calc()`,
   `min()`, `max()`, `clamp()` or `env()`, is `inherit`, `initial`, `unset` or
   `revert`, or is a `color`, `background-color` or `background` this library
-  cannot read as a colour (`currentColor`, `none`, `url(...)`, a gradient). An
-  earlier readable declaration then stays in effect, so `background: none` does
-  not remove a background set by another rule. Custom properties (`--name`) are
-  ignored. Inline styles are read as before.
+  cannot read as a colour (`currentColor`, `url(...)`, a gradient). An earlier
+  readable declaration then stays in effect. `background: none` removes the
+  background set by an earlier rule. Custom properties (`--name`) are ignored.
+  Inline styles are read as before.
 - **Colors** can be a name, hex, `rgb()` or `hsl()`, also with an alpha. A
   document has no transparency, so a color with an alpha is mixed with white. Of
   a `background`, only the color is used.
-- **Light text** needs the dark background behind it. Where that background is
-  not written, because the library cannot read it or because it is on an element
-  such as a `<div>` or `<table>`, the light text color is left out too, so that
-  the text can be read.
+- **Text stays readable:** a text color is chosen for the background behind it,
+  but this library does not write every background: not one it cannot read, nor
+  that of a `<div>`, `<section>` or `<table>`. Where text could not be read
+  without it, such as white text on white paper, its color is left out, or
+  replaced by black or white. Text that the stylesheet itself hides, such as
+  white text without a background, stays hidden.
 - **`:root`** is the `<html>` element; in a fragment without one it matches
   nothing.
 - **Embedded `<style>` tags:** with the `css` option, `<style>` blocks inside
@@ -509,18 +511,22 @@ pseudo-elements, `:contains()` (it is not CSS), and external
 `<link rel="stylesheet">` files (pass the CSS text via the `css` option
 instead).
 
-**Limit:** a stylesheet may cost at most 20,000 steps for each node (element,
-text or comment) of the HTML it is applied to. A step is one element looked at
-while matching a selector; a selector that names a tag, class or id the HTML does not contain
-costs nothing. The declarations written may add up to 500 characters for each
-node, and a large stylesheet with hundreds of syntax errors is not read. Past a limit
-the whole stylesheet is left out and the document
-is converted without it, so CSS you did not write cannot hold up a conversion.
-Bootstrap 5 on a page built with its classes takes about 200 steps per node.
-What can reach the limit: a selector that walks many siblings, such as
-`h2 ~ p` or `p:nth-of-type(2n)`, once one parent holds more than about 25,000
-elements; chains of several `~`; and a stylesheet with one rule per element for
-more than about 13,000 elements.
+**Limits:** a stylesheet that costs too much to apply is left out as a whole and
+the document is converted without it, so CSS you did not write cannot hold up a
+conversion.
+
+- Looking for matches: 20,000 steps for each node (element, text or comment) of
+  the HTML, and 50 million in all. A step is one element looked at; a selector
+  that names a tag, class or id the HTML does not contain costs nothing.
+  Bootstrap 5 on a page built with its classes takes about 200 steps per node.
+- Declarations written: 500 characters for each node, with 100,000 as the least
+  and 5 million as the most.
+- Hundreds of syntax errors in a large stylesheet.
+
+What can reach a limit: a selector that walks many siblings, such as `h2 ~ p` or
+`p:nth-of-type(2n)`, once one parent holds more than about 5,000 elements; chains
+of several `~`; and a stylesheet with one rule per element for more than about
+4,000 elements.
 
 A runnable example lives in [`example/example-css-stylesheet.mjs`](example/example-css-stylesheet.mjs).
 

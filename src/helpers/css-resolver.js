@@ -37,14 +37,15 @@ import {
   fixupColorCode,
   hslToHex,
   isColorCode,
-  isLightColor,
 } from '../utils/color-conversion';
 
 // The most a stylesheet may cost, so that CSS from a stranger cannot hold up a conversion. Past a
-// limit the stylesheet is not applied. For each node of the document: the nodes looked at, of which
-// Bootstrap on a page built with it takes about 200, and the characters written.
+// limit the stylesheet is not applied. Nodes looked at: Bootstrap on a page built with it takes
+// about 200 for each node of the document. Characters written: they take most of the memory.
 const STEPS_PER_NODE = 20000;
+const MOST_STEPS = 5e7;
 const CHARACTERS_PER_NODE = 500;
+const [FEWEST_CHARACTERS, MOST_CHARACTERS] = [1e5, 5e6];
 // For each error css-tree splits the whole stylesheet into lines; a line costs about 20 characters.
 const ERROR_COST = 1e8;
 const tooCostly = new Error('The stylesheet costs too much to apply');
@@ -157,6 +158,7 @@ const readColorPart = (node) => {
 
 // The color in a value; a `background` may have a picture, a position and more next to it.
 const readColor = ({ property, value }) => {
+  if (property === 'background' && /^none$/i.test(generate(value))) return 'transparent';
   const parts = value.type === 'Value' ? value.children.toArray() : [];
   if (property !== 'background' && parts.length !== 1) return undefined;
   const colors = parts.map((part) => readColorPart(part)).filter(Boolean);
@@ -234,7 +236,7 @@ const canMatch = ({ selectorNode, names }) =>
 
 const parseStylesheet = (cssText) => {
   const budget = { left: ERROR_COST };
-  const steps = cssText.length + 20 * cssText.split('\n').length;
+  const steps = cssText.length + 20 * cssText.split(/[\n\r\f]/).length;
   return parse(cssText, {
     onParseError: () => {
       spend({ budget, steps });
@@ -295,10 +297,12 @@ const matchingElements = ({ selector, root, options }) => {
 const SHORTHAND = /^(margin|padding|background|text-decoration|border(-(top|right|bottom|left))?)$/;
 const NOT_A_BORDER_LONGHAND = /^border-(collapse|spacing)$|-radius$/;
 
-// Removes a property and, for a shorthand, its longhands (`margin-left` for `margin`): xml-builder
-// reads both, so the earlier longhand would win over the later shorthand.
-const removeCovered = ({ style, property }) => {
+// Removes what a declaration replaces: the property and, for a shorthand, its longhands
+// (`margin-left` for `margin`), as xml-builder reads both and the earlier longhand would win. It
+// also reads both backgrounds, and `transparent` as no declaration at all.
+const removeCovered = ({ style, property, value }) => {
   style.delete(property);
+  if (property === 'background-color' && value === 'transparent') style.delete('background');
   if (SHORTHAND.test(property)) {
     [...style.keys()]
       .filter((name) => name.startsWith(`${property}-`) && !NOT_A_BORDER_LONGHAND.test(name))
@@ -312,6 +316,8 @@ const inlineDeclarations = (inlineStyle) =>
     const [property, ...value] = text.split(':');
     return { text, property: property.trim(), value: value.join(':').trim() };
   });
+
+const isImportant = (value) => /!\s*important$/i.test(value);
 
 const isScreenCss = ({ attribs }) =>
   /^(text\/css)?$/i.test((attribs.type || '').trim()) &&
@@ -337,8 +343,10 @@ export const extractAndStripStyleTags = ({ dom }) => {
 // The declarations each element gets from the rules, by specificity: `normal` go before its inline
 // style and `important` after it, as parseStyles keeps the last declaration of a property.
 const stylesOf = ({ rules, root, nodeCount }) => {
-  const budget = { left: STEPS_PER_NODE * nodeCount };
-  const written = { left: CHARACTERS_PER_NODE * nodeCount };
+  const budget = { left: Math.min(STEPS_PER_NODE * nodeCount, MOST_STEPS) };
+  const written = {
+    left: Math.min(Math.max(CHARACTERS_PER_NODE * nodeCount, FEWEST_CHARACTERS), MOST_CHARACTERS),
+  };
   const options = { adapter: countingAdapter({ budget }), pseudos };
   const styles = new Map();
   rules
@@ -351,8 +359,9 @@ const stylesOf = ({ rules, root, nodeCount }) => {
         declarations.forEach(({ property, value, important }) => {
           const style = important ? layers.important : layers.normal;
           spend({ budget, steps: style.size });
-          spend({ budget: written, steps: property.length + value.length });
-          removeCovered({ style, property });
+          const replaced = style.has(property) ? property.length + style.get(property).length : 0;
+          spend({ budget: written, steps: property.length + value.length - replaced });
+          removeCovered({ style, property, value });
           style.set(property, value);
         });
         layers.lostColor ||= losesColor;
@@ -365,73 +374,70 @@ const stylesOf = ({ rules, root, nodeCount }) => {
 
 const cssTextOf = (style) => [...style].map(([name, value]) => `${name}: ${value}; `).join('');
 
-// Where xml-builder writes a background: behind the text of an element, or only behind the text
+// Where xml-builder writes a background: behind all that is in an element, or only behind the text
 // that is directly in it. That of any other element, such as a <div> or <table>, is not written.
-const COVERS_ITS_CONTENT = /^(p|pre|h[1-6]|li|tr|td|th|span)$/;
-const COVERS_ITS_OWN_TEXT = /^(a|ul|ol|strong|b|em|i|u|ins|strike|del|s|sub|sup|mark|code)$/;
+const COVERS_ITS_CONTENT = /^(p|pre|h[1-6]|tr|td|th|span)$/;
+const COVERS_ITS_OWN_TEXT = /^(a|ul|ol|li|strong|b|em|i|u|ins|strike|del|s|sub|sup|mark|code)$/;
 
-const INLINE_BACKGROUND = /(?:^|;)\s*background(?:-color)?\s*:\s*(?!none|transparent)([^;]+)/i;
-const backgroundOf = ({ element, layers }) => {
-  const [, inlineBackground] = INLINE_BACKGROUND.exec(element.attribs.style || '') || [];
-  return [layers?.important, layers?.normal]
-    .flatMap((style) => [style?.get('background-color'), style?.get('background')])
-    .toSpliced(2, 0, inlineBackground)
-    .find((background) => background && !colorlessColors.includes(background));
+// The color xml-builder would read for these properties, the last one there is, as hex.
+const colorFrom = ({ layers, inline, names }) => {
+  const value = [
+    ...names.map((name) => layers?.normal.get(name)),
+    ...inline.filter(({ property }) => names.includes(property)).map((entry) => entry.value),
+    ...names.map((name) => layers?.important.get(name)),
+  ].findLast((color) => color && !/^(none|transparent|auto)\b/i.test(color));
+  return value && fixupColorCode(value);
 };
 
-const removeColors = ({ layers, isRemoved }) => {
-  [layers?.normal, layers?.important]
-    .filter((style) => style?.has('color') && isRemoved(fixupColorCode(style.get('color'))))
-    .forEach((style) => style.delete('color'));
-};
+const PAPER = 'ffffff';
+const INK = '000000';
+// What stands in for a color that cannot be read has to be clearer than what an author chose.
+const CONTRAST_FOR_LOST_COLOR = 3;
 
-const isUnreadableOnPaper = (color) => contrastOf(color, 'ffffff') < MINIMUM_CONTRAST;
-
-// Light text needs the dark background behind it. Where that is not written, the light color is
-// left out too; and where a color that cannot be read is left out on a dark background, white stands
-// in for it. `behind` is what is written behind an element: 'dark', 'light', or
-// 'lost' for a background that is not. `elements` is in document order: an element comes after the
-// ones around it.
-const dropHiddenColors = ({ styles, elements }) => {
+// A stylesheet chooses a text color for the background it gives, but not every background can be
+// read or is written. Where the text cannot be read on what is written behind it, its color is
+// replaced; unless it could not be read in the stylesheet either, which is a way to hide text.
+// `elements` is in document order: an element comes after the ones around it.
+const keepTextReadable = ({ styles, elements }) => {
   const states = new Map();
   elements.forEach((element) => {
     const layers = styles.get(element);
-    const around = states.get(element.parent) || {};
-    const background = backgroundOf({ element, layers });
+    // `written` is the color behind the element in the document, and `intended` the one in the
+    // stylesheet: undefined when that is not known.
+    const around = states.get(element.parent) || { written: PAPER, intended: PAPER };
+    const inline = inlineDeclarations(element.attribs.style || '');
+    const background = colorFrom({ layers, inline, names: ['background', 'background-color'] });
     const coversContent = COVERS_ITS_CONTENT.test(element.name);
-    const isLost = background
-      ? !isLightColor(fixupColorCode(background)) &&
-        !coversContent &&
-        !COVERS_ITS_OWN_TEXT.test(element.name)
-      : layers?.lostBackground;
+    const isWritten = coversContent || COVERS_ITS_OWN_TEXT.test(element.name);
+    const written = (isWritten && background) || around.written;
+    const intended = background || (layers?.lostBackground ? undefined : around.intended);
+    let color = colorFrom({ layers, inline, names: ['color'] }) || around.color;
 
-    let { behind } = around;
-    if (isLost && around.behind !== 'dark') behind = 'lost';
-    if (background && !isLost) {
-      behind = isLightColor(fixupColorCode(background)) ? 'light' : 'dark';
+    const needed = layers?.lostColor ? CONTRAST_FOR_LOST_COLOR : MINIMUM_CONTRAST;
+    const isUnreadable = () => contrastOf(color || INK, written) < needed;
+    const isHiddenOnPurpose =
+      !layers?.lostColor && intended && contrastOf(color || INK, intended) < MINIMUM_CONTRAST;
+    const hasInlineColor = inline.some(({ property }) => property === 'color');
+    const isStyled =
+      isWritten ||
+      layers?.lostColor ||
+      layers?.normal.has('color') ||
+      layers?.important.has('color');
+    if (layers && isStyled && !hasInlineColor && !isHiddenOnPurpose && isUnreadable()) {
+      layers.normal.delete('color');
+      layers.important.delete('color');
+      color = around.color;
+      if (isUnreadable()) {
+        color = contrastOf(PAPER, written) > contrastOf(INK, written) ? PAPER : INK;
+        layers.normal.set('color', `#${color}`);
+      }
     }
-    const fill = background ? fixupColorCode(background) : around.fill;
-    const hasColor = [layers?.normal, layers?.important].some((style) => style?.has('color'));
-    const colored = hasColor ? { layers, behind } : around.colored;
     states.set(element, {
-      behind: behind === 'dark' && background && !coversContent ? 'lost' : behind,
-      colored,
-      fill,
+      written: coversContent ? written : around.written,
+      intended,
+      // Whether other elements pass their color on depends on the layout.
+      color: isWritten ? color : around.color,
     });
-
-    if (behind === 'lost') {
-      removeColors({ layers, isRemoved: isUnreadableOnPaper });
-      if (isLost && colored && colored.behind !== 'dark') {
-        removeColors({ layers: colored.layers, isRemoved: isUnreadableOnPaper });
-      }
-    }
-    // Word itself only turns text white on a very dark background.
-    if (behind === 'dark' && layers?.lostColor) {
-      removeColors({ layers, isRemoved: (color) => !isLightColor(color) });
-      if (!layers.normal.has('color') && contrastOf(fill, 'ffffff') > contrastOf(fill, '000000')) {
-        layers.normal.set('color', '#ffffff');
-      }
-    }
   });
 };
 
@@ -461,20 +467,23 @@ export const applyStylesheet = ({ dom, css }) => {
     return;
   }
 
-  dropHiddenColors({ styles, elements });
+  keepTextReadable({ styles, elements });
   styles.forEach(({ normal, important }, element) => {
     const inline = inlineDeclarations(element.attribs.style || '');
     inline.forEach(({ property, value }) => {
       if (SHORTHAND.test(property)) removeCovered({ style: normal, property });
-      if (/!\s*important$/i.test(value)) removeCovered({ style: important, property });
+      if (isImportant(value)) {
+        removeCovered({ style: important, property });
+        if (property === 'background-color') important.delete('background');
+      }
     });
     const inlineNames = new Map(inline.map(({ property }) => [property]));
-    important.forEach((_, property) => {
-      removeCovered({ style: normal, property });
-      removeCovered({ style: inlineNames, property });
+    important.forEach((value, property) => {
+      removeCovered({ style: normal, property, value });
+      removeCovered({ style: inlineNames, property, value });
     });
     const inlineStyle = inline
-      .filter(({ property }) => inlineNames.has(property))
+      .filter(({ property, value }) => inlineNames.has(property) || isImportant(value))
       .map(({ text }) => text)
       .join(';');
     // eslint-disable-next-line no-param-reassign

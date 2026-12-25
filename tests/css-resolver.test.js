@@ -284,7 +284,6 @@ describe('CSS resolver - values the library cannot read', () => {
   });
 
   test.each([
-    ['background', 'none'],
     ['background', 'url(a.png)'],
     ['background-color', 'var(--bg)'],
     ['font-size', 'calc(1rem + 2px)'],
@@ -353,6 +352,11 @@ describe('CSS resolver - values the library cannot read', () => {
       '.a { background: var(--b); color: #fff !important }',
       '<p class="a">t</p>',
     ],
+    [
+      'a paragraph in a dark <li>',
+      'li { background: #036 } p { color: #fff }',
+      '<ul><li><p>t</p></li></ul>',
+    ],
     ['a cyan text', '.a { background: var(--b); color: #00ffff }', '<p class="a">t</p>'],
     ['a picture', '.a { background-image: url(a.png); color: #fff }', '<p class="a">t</p>'],
     [
@@ -402,7 +406,7 @@ describe('CSS resolver - values the library cannot read', () => {
   test('a light color goes when an element in it loses its background', () => {
     const html = '<table><tr class="h"><th>t</th></tr></table>';
     const css = '.h { color: #fff } .h th { background: linear-gradient(red, blue) }';
-    expect(styleWith({ css, html, tagName: 'tr' })).not.toHaveProperty('color');
+    expect(styleWith({ css, html, tagName: 'th' }).color).toBe('#000000');
   });
 
   test('a color on the background of a link or a <strong> is kept', () => {
@@ -418,6 +422,56 @@ describe('CSS resolver - values the library cannot read', () => {
     const inRow = '<table><tr><td><p class="a">t</p></td></tr></table>';
     const rowCss = 'tr { background: #444 } p { color: #333 } .a { color: var(--light) }';
     expect(styleFor({ css: rowCss, html: inRow }).color).toBe('#ffffff');
+  });
+
+  test.each([
+    [
+      'a color that is lost on a light background in dark text',
+      '.a { background: #036; color: #fff } span { background: #ffc107; color: var(--dark) }',
+      '<p class="a"><span>t</span></p>',
+      '#000000',
+    ],
+    [
+      'dark text on a light table that is not written, in a dark cell',
+      '.d { background: #036 } .c { background: #fff } span { color: #333 }',
+      '<table><tr><td class="d"><table class="c"><tr><td><span>t</span></td></tr></table></td></tr></table>',
+      '#ffffff',
+    ],
+    [
+      'light text on an inline background that is transparent',
+      'span { color: #fff; background: var(--x) }',
+      '<p><span style="font-size: 11pt; background: transparent;">t</span></p>',
+      undefined,
+    ],
+    [
+      'no color next to an inline background that is transparent',
+      'span { color: inherit }',
+      '<p><span style="font-size: 11pt; background-color: transparent;">t</span></p>',
+      undefined,
+    ],
+    [
+      'light text without a background anywhere, hidden on purpose',
+      'span { color: #fff }',
+      '<p><span>t</span></p>',
+      '#fff',
+    ],
+    [
+      'light text on a light background, hidden on purpose',
+      'p { background: #fff } span { color: #fff }',
+      '<p><span>t</span></p>',
+      '#fff',
+    ],
+  ])('%s', (_, css, html, expected) => {
+    expect(styleWith({ css, html, tagName: 'span' }).color).toBe(expected);
+  });
+
+  test.each([
+    'p { background: #036 } .a { background: none }',
+    'p { background: #036 } .a { background-color: transparent }',
+    'p { background: #036 } .a { background-color: transparent !important }',
+  ])('a background is taken away: %s', (css) => {
+    const values = Object.values(styleFor({ css }));
+    expect(values.join(' ')).not.toMatch(/#036/);
   });
 
   test('a color that is lost on a light background is left to the document', () => {
@@ -497,6 +551,16 @@ describe('CSS resolver - shorthands, !important and :root', () => {
     expect(style).not.toHaveProperty('margin-left');
   });
 
+  test('an inline !important longhand beats an !important shorthand in a stylesheet', () => {
+    const css = 'p { margin: 0 !important; background: #fff !important }';
+    const html =
+      '<p style="margin-left: 80px !important; background-color: #003366 !important">t</p>';
+    const style = styleWith({ css, html });
+    expect(style['margin-left']).toMatch(/^80px/);
+    expect(style['background-color']).toMatch(/^#003366/);
+    expect(style).not.toHaveProperty('background');
+  });
+
   test(':root is the <html> element, not the top of a fragment', () => {
     const css = ':root { color: black; } p { color: red; }';
     expect(styleAttribute({ css, html: '<p>t</p>' })).toBe('color: red; ');
@@ -536,6 +600,19 @@ describe('CSS resolver - what a stylesheet may cost', () => {
     const css = `p { font-family: ${'a'.repeat(9000)} }`;
     const vtree = convertHTML({ css }, `<div>${'<p>t</p>'.repeat(500)}</div>`);
     expect(styleOf(findNode(vtree, 'p'))).toStrictEqual({});
+  });
+
+  test('a font stack in several rules is applied to a small document', () => {
+    const fonts = `${'Some Font Name, '.repeat(12)}sans-serif`;
+    const css = ['td', '.t td', 'table.t td'].map((s) => `${s} { font-family: ${fonts} }`).join('');
+    const html = `<table class="t"><tr>${'<td></td>'.repeat(30)}</tr></table>`;
+    expect(styleWith({ css, html, tagName: 'td' })['font-family']).toMatch(/^Some Font/);
+  });
+
+  test('a rule that looks at every pair of elements in a large document is not applied', () => {
+    const css = 'b { color: #ff0000 } b:has(~ i) { color: #0000ff }';
+    const vtree = convertHTML({ css }, `<div>${'<b>t</b>'.repeat(12000)}</div>`);
+    expect(styleOf(findNode(vtree, 'b'))).toStrictEqual({});
   });
 
   test('rules that search a long attribute are not applied', () => {
