@@ -1,4 +1,4 @@
-[![TurboDocx](./banner.png)](https://www.turbodocx.com)
+[![TurboDocx HTML to DOCX](./banner.png)](https://www.turbodocx.com)
 
 @turbodocx/html-to-docx
 ====================
@@ -532,7 +532,7 @@ By default the converter writes what 1.23.3 wrote. Pass `browserLayout: true` to
 - `<hr>` as a horizontal line (see below);
 - table cell `padding`, table `margin-left` indent, `table-layout: fixed`, `<thead>` rows repeated at the top of every page, and `data-no-spacing-after`;
 - floating tables and pictures, picture crop, border and transparency, and alt text on the drawing itself (see below);
-- text styles (`color`, `font-*`, `line-height`, `text-align`, `text-shadow`, `text-transform`) set on a container such as `<div>`, `<section>` or `<table>` are inherited by its content;
+- text styles (`color`, `font-*`, `line-height`, `text-align`, `text-shadow`, `text-transform`) set on a container such as `<div>`, `<section>` or `<table>` are inherited by its content. A `color` is left out where it could hardly be read, such as white text in a dark `<div>`: the background of a container is not written, so its content is on white paper;
 - `decimal-leading-zero`, `data-suffix`, `data-numbering="outline"`, `data-bullet`, Arial bullets for `disc` / `circle` / `square`, and checklists (`<ul data-checklist="true">`);
 - a CSS `font-family` also sets the font of Chinese, Japanese and Korean text (without it that text keeps the document font);
 - a link's own `style`, on its text: `text-decoration: none` (no underline), `color`, `background-color`, `font-weight`, `font-style` and a `font-size` in `pt` or `px`. In a line of text, any other value, such as `inherit`, an `em` size or one with `!important`, changes nothing. A link with a light color and no dark background that is written too also stays as it was, so that its text can be read;
