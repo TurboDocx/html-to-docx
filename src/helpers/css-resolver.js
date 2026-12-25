@@ -45,6 +45,8 @@ import {
 const STEPS_PER_NODE = 20000;
 const MOST_STEPS = 5e7;
 const CHARACTERS_PER_NODE = 500;
+// css-select sorts the parts of a selector, which the steps do not count.
+const LONGEST_SELECTOR = 2000;
 const [FEWEST_CHARACTERS, MOST_CHARACTERS] = [1e5, 5e6];
 // For each error css-tree splits the whole stylesheet into lines; a line costs about 20 characters.
 const ERROR_COST = 1e8;
@@ -265,7 +267,8 @@ const readRules = ({ cssText, names }) =>
           declarations,
           losesColor,
           losesBackground,
-        }));
+        }))
+        .filter(({ selector }) => selector.length <= LONGEST_SELECTOR);
     });
 
 // CSS nested too deep to read is left out: the document matters more.

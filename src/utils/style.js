@@ -64,7 +64,9 @@ export const pickInheritedStyles = (style) => {
 // object is assigned rather than editing a possibly shared one.
 export const applyInheritedStyles = ({ vNode, inherited }) => {
   if (!isVNode(vNode)) return;
-  const blocked = TAG_DEFAULT_STYLE_KEYS[vNode.tagName] || [];
+  const blocked = Object.hasOwn(TAG_DEFAULT_STYLE_KEYS, vNode.tagName)
+    ? TAG_DEFAULT_STYLE_KEYS[vNode.tagName]
+    : [];
   vNode.properties ||= {};
   const style = { ...vNode.properties.style };
   Object.entries(inherited).forEach(([key, value]) => {

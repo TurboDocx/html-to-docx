@@ -147,7 +147,7 @@ export const isDisplayMath = (vNode) => {
  * @returns {string} OMML markup with well-formed <m:t> content
  */
 export const escapeOmmlText = (omml) =>
-  omml.replaceAll(/<m:t(\s[^>]*)?>([\s\S]*?)<\/m:t>/g, (match, attrs, text) => {
+  omml.replaceAll(/<m:t(\s[^<>]*)?>([\s\S]*?)<\/m:t>/g, (match, attrs, text) => {
     const decoded = decode(text, { level: 'xml' });
     const content = /^\s+$/.test(decoded) ? decoded.replaceAll(/\s/g, ' ') : decoded;
     return `<m:t${attrs || ''}>${escapeXmlText(content)}</m:t>`;
@@ -189,6 +189,34 @@ const decodeParsedEntities = (node) => {
   [...(node.childNodes || [])].forEach((child) => decodeParsedEntities(child));
 };
 
+// What an equation may hold of Word's own markup: the look of a run.
+const RUN_PROPERTIES = new Set(
+  'rStyle rFonts b bCs i iCs caps smallCaps strike color spacing w kern position sz szCs highlight u shd vertAlign lang noProof'.split(
+    ' '
+  )
+);
+
+/**
+ * Throws when a parsed equation holds anything but math and run properties: the text of an
+ * equation is not trusted, and not every converter escapes it.
+ * @param {Object} node - DOM node of a parsed xmlbuilder2 fragment
+ */
+const assertOnlyMath = (node) => {
+  const inRunProperties = node.namespaceURI === namespaces.w;
+  [...(node.childNodes || [])]
+    .filter(({ nodeType }) => nodeType === 1)
+    .forEach((child) => {
+      const isAllowed = inRunProperties
+        ? node.localName === 'rPr' &&
+          child.namespaceURI === namespaces.w &&
+          RUN_PROPERTIES.has(child.localName)
+        : child.namespaceURI === namespaces.m ||
+          (child.namespaceURI === namespaces.w && child.localName === 'rPr');
+      if (!isAllowed) throw new Error(`An equation cannot hold <${child.nodeName}>`);
+      assertOnlyMath(child);
+    });
+};
+
 /**
  * Normalizes converter output into a parsed xmlbuilder2 fragment holding a single
  * <m:oMath> (inline) or <m:oMathPara> (display) element.
@@ -220,6 +248,7 @@ export const buildOmmlFragment = (omml, display) => {
   if (ommlFragment.node.childNodes.length !== 1) {
     throw new Error('Converter output must be a single element');
   }
+  assertOnlyMath(ommlFragment.node);
   decodeParsedEntities(ommlFragment.node);
   return ommlFragment;
 };
