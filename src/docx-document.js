@@ -804,6 +804,8 @@ class DocxDocument {
 
   createFont(fontFamily) {
     const fontTableObject = fontFamilyToTableObject(fontFamily, this.font);
+    // Each run holds the name. Those of real fonts are far shorter.
+    fontTableObject.fontName = fontTableObject.fontName.slice(0, 100);
     this.fontTableObjects.push(fontTableObject);
     return fontTableObject.fontName;
   }

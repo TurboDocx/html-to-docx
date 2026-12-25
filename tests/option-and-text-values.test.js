@@ -89,3 +89,78 @@ describe('long values', () => {
     expect(regex.exec(value)[1]).toBe(/[\d.]+/.exec(value)[0]);
   });
 });
+
+describe('values of the newer options', () => {
+  const quickly = async (html, options) => {
+    const start = performance.now();
+    const docx = await HTMLtoDOCX(html, null, options);
+    expect(performance.now() - start).toBeLessThan(2000);
+    return partsOf(docx);
+  };
+
+  test.each([
+    ['a selector of many parts', '#a'.repeat(100_000) + '.a'.repeat(100_000)],
+    [
+      'a selector of many parts to leave out',
+      `p:not(${'#b'.repeat(100_000)}${'.b'.repeat(100_000)})`,
+    ],
+  ])('%s is left out quickly', async (_, selector) => {
+    const css = `${selector} { color: #ff0000 } p { color: #0000ff }`;
+    const xml = await quickly('<p id="a" class="a">t</p>', { css });
+    expect(xml).toMatch(/0000ff/i);
+    expect(xml).not.toMatch(/ff0000/i);
+  });
+
+  test('a long border of a line is read quickly', async () => {
+    const html = `<p>t</p><hr style="border-style:${'a('.repeat(200_000)}">`;
+    await expect(quickly(html, { browserLayout: true })).resolves.toContain('>t<');
+  });
+
+  test('a long equation is read quickly', async () => {
+    const converter = () => `<m:oMath><m:r><m:t>x</m:t></m:r>${'<m:t '.repeat(60_000)}</m:oMath>`;
+    await expect(
+      quickly('<p>t<math><mi>x</mi></math></p>', { math: { converter } })
+    ).resolves.toContain('t');
+  });
+
+  test.each([
+    ['a field', '<w:fldSimple w:instr="DATE"/>'],
+    ['a paragraph', '<w:p/>'],
+    ['a field in run properties', '<m:r><w:rPr><w:fldSimple w:instr="DATE"/></w:rPr></m:r>'],
+    ['an element inside a run property', '<m:r><w:rPr><w:b><w:p/></w:b></w:rPr></m:r>'],
+    [
+      'another namespace',
+      '<x:fldSimple xmlns:x="http://schemas.openxmlformats.org/wordprocessingml/2006/main"/>',
+    ],
+  ])('%s from a converter gives the text of the equation', async (_, markup) => {
+    const converter = () => `<m:oMath><m:r><m:t>x</m:t></m:r>${markup}</m:oMath>`;
+    const xml = await quickly('<p>t <math><mi>plain</mi></math></p>', { math: { converter } });
+    expect(xml).toContain('plain');
+    expect(xml).not.toMatch(/fldSimple|oMath>/);
+  });
+
+  test('run properties from a converter are kept', async () => {
+    const run =
+      '<m:r><m:rPr><m:sty m:val="p"/></m:rPr><w:rPr><w:rFonts w:ascii="Cambria Math"/><w:b/></w:rPr><m:t>x</m:t></m:r>';
+    const converter = () => `<m:oMath>${run}</m:oMath>`;
+    const xml = await quickly('<p>t <math><mi>x</mi></math></p>', { math: { converter } });
+    expect(xml).toContain('<m:oMath');
+    expect(xml).toContain('<w:b/>');
+  });
+
+  test.each(['constructor', 'toString', 'valueOf'])(
+    'an element named <%s> in a styled container is kept',
+    async (name) => {
+      const html = `<p>keep</p><div style="color:red"><${name}>text</${name}></div>`;
+      const xml = await quickly(html, { browserLayout: true });
+      expect(xml).toContain('keep');
+      expect(xml).toContain('text');
+    }
+  );
+
+  test('a long font name on a container is cut', async () => {
+    const html = `<div style="font-family:${'a'.repeat(20_000)}">${'<p>t</p>'.repeat(200)}</div>`;
+    const xml = await quickly(html, { browserLayout: true });
+    expect(xml).not.toContain('a'.repeat(101));
+  });
+});

@@ -494,6 +494,17 @@ describe('untrusted HTML', () => {
         );
       });
 
+      test.each(['localhost', 'LOCALHOST.', 'app.localhost'])(
+        'an image on %s is refused before a proxy is asked',
+        async (host) => {
+          process.env.http_proxy = `http://localhost:${port}`;
+          await expect(downloadImageToBase64(`http://${host}/a.png`)).rejects.toThrow(
+            'private network'
+          );
+          expect(requests).toStrictEqual([]);
+        }
+      );
+
       test('a redirect to a private address is not followed', async () => {
         // Through a proxy, so that the first, public, address needs no network.
         process.env.http_proxy = `http://localhost:${port}`;

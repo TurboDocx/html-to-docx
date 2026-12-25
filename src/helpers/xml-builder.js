@@ -880,7 +880,7 @@ const horizontalRuleLine = (style) => {
       property.match(/^border(?:-(top|bottom))?(-(?:width|style|color))?$/) || [];
     if (!name) return;
     // The longhands of the whole border take a value per side: top, right, bottom, left.
-    const values = String(value).match(/[^\s(]+(?:\([^)]*\))?/g) || [];
+    const values = String(value).match(/[^\s(]+(?:\([^()]*\))?/g) || [];
     const perSide = longhand && !side;
     const bySide = { top: perSide ? values[0] : value, bottom: perSide ? values[2] : value };
     (side ? [side] : ['top', 'bottom']).forEach((key) => {

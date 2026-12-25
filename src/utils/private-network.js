@@ -98,8 +98,12 @@ export const downloadOptions = ({ url, allowPrivateNetwork }) => {
       throw refusal('Invalid image URL');
     }
     requestedHost = parsed.hostname.replaceAll(/^\[|\]$/g, '');
-    // Node does not look an IP address up, so it is checked here.
-    if (net.isIP(requestedHost) && isPrivateAddress(requestedHost)) {
+    // Node does not look an IP address up, and a proxy looks names up itself, so these are checked
+    // here.
+    if (
+      (net.isIP(requestedHost) && isPrivateAddress(requestedHost)) ||
+      /(?:^|\.)localhost\.?$/i.test(requestedHost)
+    ) {
       throw refusal(
         `${requestedHost} is on a private network (see imageProcessing.allowPrivateNetwork)`
       );
