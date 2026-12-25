@@ -722,14 +722,23 @@ const isLightColor = (hexColor) => {
   const [red, green, blue] = hexColor.match(/../g).map((channel) => Number.parseInt(channel, 16));
   return 0.299 * red + 0.587 * green + 0.114 * blue > 186;
 };
-// Whether an element writes a background that light text can be read on.
-const hasDarkBackground = ({ properties }) => {
-  const background = properties?.style?.['background-color'] || properties?.style?.background;
-  return (
-    Boolean(background) &&
-    !colorlessColors.includes(background) &&
-    !isLightColor(fixupColorCode(background))
-  );
+const backgroundOf = (style) =>
+  Object.entries(style || {}).findLast(
+    ([key, value]) =>
+      ['background', 'background-color'].includes(key) && !colorlessColors.includes(value)
+  )?.[1];
+
+// A background that cannot be read, such as `none`, is written as black.
+const isWrittenAsBlack = (background) => Boolean(background) && !isColorCode(background);
+
+// Whether text of `color` can be read on `vNode`. The background of any other element is not
+// written: what is in it is on white paper.
+const writesBackground = /^(?:p|pre|h[1-6]|ul|ol|li|tr|td|th|span|a)$/;
+const canInheritColor = ({ vNode, color }) => {
+  const background = writesBackground.test(vNode.tagName) && backgroundOf(vNode.properties?.style);
+  return isLightColor(fixupColorCode(color))
+    ? Boolean(background) && !isLightColor(fixupColorCode(background))
+    : !isWrittenAsBlack(background);
 };
 
 // Cascades a container's inheritable text styles onto its children, as CSS does. browserLayout
@@ -760,9 +769,7 @@ const cascadeStyles = ({ parentVNode, childVNodes, docxDocumentInstance }) => {
     }
   }
 
-  // The container's own background is not written, so its light text would be white on white.
   const { color, ...inheritedWithoutColor } = inherited;
-  const isLight = Boolean(color) && isLightColor(fixupColorCode(color));
 
   childVNodes
     .filter((childVNode) => isVNode(childVNode))
@@ -779,7 +786,7 @@ const cascadeStyles = ({ parentVNode, childVNodes, docxDocumentInstance }) => {
       }
       applyInheritedStyles({
         vNode,
-        inherited: isLight && !hasDarkBackground(vNode) ? inheritedWithoutColor : inherited,
+        inherited: color && !canInheritColor({ vNode, color }) ? inheritedWithoutColor : inherited,
       });
     });
 };
@@ -1349,6 +1356,17 @@ const modifiedStyleAttributesBuilder = (docxDocumentInstance, vNode, attributes,
     if (firstLine && firstLine < docxDocumentInstance.availableDocumentSpace) {
       modifiedAttributes.indentation = { ...modifiedAttributes.indentation, firstLine };
     }
+  }
+
+  // Text without a color is white on black in Word.
+  if (
+    browserLayout &&
+    !vNode?.properties?.style?.color &&
+    modifiedAttributes.color &&
+    isWrittenAsBlack(backgroundOf(vNode?.properties?.style)) &&
+    !isLightColor(modifiedAttributes.color)
+  ) {
+    delete modifiedAttributes.color;
   }
 
   // paragraph only
@@ -4507,10 +4525,11 @@ const buildTableCell = async (
 
     // style attribute is given to table cell
     if (vNode.properties.style) {
-      modifiedAttributes = {
-        ...modifiedAttributes,
-        ...modifiedStyleAttributesBuilder(docxDocumentInstance, vNode, modifiedAttributes),
-      };
+      modifiedAttributes = modifiedStyleAttributesBuilder(
+        docxDocumentInstance,
+        vNode,
+        modifiedAttributes
+      );
       fixupTableCellBorder(
         vNode,
         modifiedAttributes,
