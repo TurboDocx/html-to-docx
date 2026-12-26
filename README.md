@@ -356,9 +356,9 @@ Full examples can be found under `example/`, including a complete
   - `revision` <?[Number]> revision of the document. Defaults to `1`.
   - `createdAt` <?[Date]> time of creation of the document. Defaults to current time.
   - `modifiedAt` <?[Date]> time of last modification of the document. Defaults to current time.
-  - `headerType` <"default"|"first"|"even"> type of header. Defaults to `default`.
+  - `headerType` <"default"|"first"|"even"> the pages that show the header: every page, only the first, or only the even ones. Defaults to `default`.
   - `header` <?[Boolean]> flag to enable header. Defaults to `false`.
-  - `footerType` <"default"|"first"|"even"> type of footer. Defaults to `default`.
+  - `footerType` <"default"|"first"|"even"> the pages that show the footer: every page, only the first, or only the even ones. Defaults to `default`.
   - `footer` <?[Boolean]> flag to enable footer. Defaults to `false`.
   - `font` <?[String]> font name to be used. Defaults to `Times New Roman`.
   - `fontSize` <?[Number]> size of font in HIP(Half of point). Defaults to `22`. Supports equivalent measure in [pt].
