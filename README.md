@@ -63,6 +63,19 @@ Then run `/turbodocx-html-to-docx` inside your agent. The skill will:
 
 Source: [github.com/TurboDocx/quickstart](https://github.com/TurboDocx/quickstart).
 
+## Need it in Python, .NET or another language?
+
+Use our [Blood port](https://github.com/TurboDocx/html-to-docx-blood). It takes the same HTML and options, and writes the same documents, without Node.js:
+
+| For | How |
+|-----|-----|
+| Python | [Package](https://github.com/TurboDocx/html-to-docx-blood/tree/main/packages/python) |
+| .NET | [Package](https://github.com/TurboDocx/html-to-docx-blood/tree/main/packages/dotnet) |
+| The command line | [Program](https://github.com/TurboDocx/html-to-docx-blood/tree/main/cli) |
+| Browsers, React and Node.js, as WebAssembly | [Package](https://github.com/TurboDocx/html-to-docx-blood/tree/main/packages/npm) and [example](https://github.com/TurboDocx/html-to-docx-blood/tree/main/examples/react) |
+| [Blood](https://github.com/anomalyco/blood) | [How to use it](https://github.com/TurboDocx/html-to-docx-blood#use) |
+| Go, Rust, Java, Ruby, PHP and others that can call C or run WebAssembly | [What to load](https://github.com/TurboDocx/html-to-docx-blood/tree/main/binding) |
+
 ## Installation
 
 Use the npm to install the project.
