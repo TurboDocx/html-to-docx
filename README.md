@@ -24,7 +24,7 @@ Based on the original work and assisted by the original contributors of [private
 | API & SDK | [![Website](https://img.shields.io/badge/Website-TurboDocx-8A2BE2)](https://www.turbodocx.com/products/api-and-sdk) | Production-ready SDK for e-signature, document generation, template processing, and more |
 | TurboSign | [![Website](https://img.shields.io/badge/Website-TurboDocx-8A2BE2)](https://www.turbodocx.com/products/api-and-sdk) | Digital signature API for seamless e-signature workflows |
 | sdk | [![GitHub](https://img.shields.io/github/stars/turbodocx/sdk?style=social)](https://github.com/TurboDocx/sdk) | Official TurboDocx SDK for seamless API integration |
-| html-to-docx for Blood | [![GitHub](https://img.shields.io/github/stars/turbodocx/html-to-docx-blood?style=social)](https://github.com/TurboDocx/html-to-docx-blood) | This library in the [Blood](https://github.com/anomalyco/blood) language, with the same output. Also for Python and, as WebAssembly, for the browser |
+| html-to-docx for Blood | [![GitHub](https://img.shields.io/github/stars/turbodocx/html-to-docx-blood?style=social)](https://github.com/TurboDocx/html-to-docx-blood) | This library in the [Blood](https://github.com/anomalyco/blood) language: the same output, about 3x faster. Also for Python and, as WebAssembly, for the browser |
 | next-plugin-llms | [![GitHub](https://img.shields.io/github/stars/turbodocx/next-plugin-llms?style=social)](https://github.com/TurboDocx/next-plugin-llms) | Next.js plugin for automatic llms.txt generation |
 | n8n-nodes-turbodocx | [![npm](https://img.shields.io/npm/v/@turbodocx/n8n-nodes-turbodocx?logo=npm&logoColor=white&label=npm)](https://www.npmjs.com/package/@turbodocx/n8n-nodes-turbodocx) [![GitHub](https://img.shields.io/github/stars/turbodocx/n8n-nodes-turbodocx?style=social)](https://github.com/turbodocx/n8n-nodes-turbodocx) | n8n community node for TurboDocx API & TurboSign |
 | TurboQuote | [![Website](https://img.shields.io/badge/Website-TurboDocx-8A2BE2)](https://www.turbodocx.com) | Sales quotes, proposals, and CPQ workflows with built-in e-signature |
@@ -63,9 +63,9 @@ Then run `/turbodocx-html-to-docx` inside your agent. The skill will:
 
 Source: [github.com/TurboDocx/quickstart](https://github.com/TurboDocx/quickstart).
 
-## Need it in Python, .NET or another language?
+## Need it faster, or in Python, .NET or another language?
 
-Use our [Blood port](https://github.com/TurboDocx/html-to-docx-blood). It takes the same HTML and options, and writes the same documents, without Node.js:
+Try our [Blood port](https://github.com/TurboDocx/html-to-docx-blood). It is **about 3x faster** on average ([1.9x to 3.9x, depending on the document](https://github.com/TurboDocx/html-to-docx-blood#speed)), takes the same HTML and options, and writes the same documents. Its packages do not download linked images, so embed those as `data:` URLs.
 
 | For | How |
 |-----|-----|
