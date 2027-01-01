@@ -34,6 +34,10 @@ function nextPartName({ docxDocument, type }) {
     : `${footerType}${docxDocument.lastFooterId + 1}`;
 }
 
+// JSZip encodes a string in blocks and breaks an emoji on the edge of one, so it gets bytes: in
+// this realm's Uint8Array, as it takes no other, and jsdom has the TextEncoder of another.
+const utf8 = (xml) => new Uint8Array(new TextEncoder().encode(xml));
+
 /**
  * A header or footer part of a section's own, written as the document's own
  * are, and returning the relationship its section's break names. It is laid
@@ -79,11 +83,8 @@ async function addSectionPart({ docxDocument, zip, type, htmlString, section }) 
     internalRelationship
   );
 
-  zip
-    .folder(wordFolder)
-    .file(fileNameWithExt, removeNotAllowedInXML(partXML.toString({ prettyPrint: true })), {
-      createFolders: false,
-    });
+  const xml = removeNotAllowedInXML(partXML.toString({ prettyPrint: true }));
+  zip.folder(wordFolder).file(fileNameWithExt, utf8(xml), { createFolders: false });
 
   // Listed with the document's own so its content type is declared — but not
   // as a reference of the document's last section, which names only the first.
@@ -127,11 +128,13 @@ async function addFilesToContainer(
     .folder(relsFolderName)
     .file(
       '.rels',
-      create({ encoding: 'UTF-8', standalone: true }, relsXML).toString({ prettyPrint: true }),
+      utf8(
+        create({ encoding: 'UTF-8', standalone: true }, relsXML).toString({ prettyPrint: true })
+      ),
       { createFolders: false }
     );
 
-  zip.folder('docProps').file('core.xml', docxDocument.generateCoreXML(), {
+  zip.folder('docProps').file('core.xml', utf8(docxDocument.generateCoreXML()), {
     createFolders: false,
   });
 
@@ -150,11 +153,8 @@ async function addFilesToContainer(
       internalRelationship
     );
 
-    zip
-      .folder(wordFolder)
-      .file(fileNameWithExt, removeNotAllowedInXML(headerXML.toString({ prettyPrint: true })), {
-        createFolders: false,
-      });
+    const xml = removeNotAllowedInXML(headerXML.toString({ prettyPrint: true }));
+    zip.folder(wordFolder).file(fileNameWithExt, utf8(xml), { createFolders: false });
 
     docxDocument.headerObjects.push({ headerId, relationshipId, type: docxDocument.headerType });
   }
@@ -173,11 +173,8 @@ async function addFilesToContainer(
       internalRelationship
     );
 
-    zip
-      .folder(wordFolder)
-      .file(fileNameWithExt, removeNotAllowedInXML(footerXML.toString({ prettyPrint: true })), {
-        createFolders: false,
-      });
+    const xml = removeNotAllowedInXML(footerXML.toString({ prettyPrint: true }));
+    zip.folder(wordFolder).file(fileNameWithExt, utf8(xml), { createFolders: false });
 
     docxDocument.footerObjects.push({ footerId, relationshipId, type: docxDocument.footerType });
   }
@@ -250,29 +247,31 @@ async function addFilesToContainer(
   zip
     .folder(wordFolder)
     .folder(themeFolder)
-    .file(themeFileNameWithExt, docxDocument.generateThemeXML(), {
+    .file(themeFileNameWithExt, utf8(docxDocument.generateThemeXML()), {
       createFolders: false,
     });
 
   zip
     .folder(wordFolder)
-    .file('document.xml', docxDocument.generateDocumentXML(), { createFolders: false })
-    .file('fontTable.xml', docxDocument.generateFontTableXML(), { createFolders: false })
-    .file('styles.xml', docxDocument.generateStylesXML(), { createFolders: false })
-    .file('numbering.xml', docxDocument.generateNumberingXML(), { createFolders: false })
-    .file('settings.xml', docxDocument.generateSettingsXML(), { createFolders: false })
-    .file('webSettings.xml', docxDocument.generateWebSettingsXML(), { createFolders: false });
+    .file('document.xml', utf8(docxDocument.generateDocumentXML()), { createFolders: false })
+    .file('fontTable.xml', utf8(docxDocument.generateFontTableXML()), { createFolders: false })
+    .file('styles.xml', utf8(docxDocument.generateStylesXML()), { createFolders: false })
+    .file('numbering.xml', utf8(docxDocument.generateNumberingXML()), { createFolders: false })
+    .file('settings.xml', utf8(docxDocument.generateSettingsXML()), { createFolders: false })
+    .file('webSettings.xml', utf8(docxDocument.generateWebSettingsXML()), { createFolders: false });
 
   const relationshipXMLs = docxDocument.generateRelsXML();
   if (relationshipXMLs && Array.isArray(relationshipXMLs)) {
     relationshipXMLs.forEach(({ fileName, xmlString }) => {
-      zip.folder(wordFolder).folder(relsFolderName).file(`${fileName}.xml.rels`, xmlString, {
+      zip.folder(wordFolder).folder(relsFolderName).file(`${fileName}.xml.rels`, utf8(xmlString), {
         createFolders: false,
       });
     });
   }
 
-  zip.file('[Content_Types].xml', docxDocument.generateContentTypesXML(), { createFolders: false });
+  zip.file('[Content_Types].xml', utf8(docxDocument.generateContentTypesXML()), {
+    createFolders: false,
+  });
 
   return zip;
 }
