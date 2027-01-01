@@ -24,6 +24,7 @@ Based on the original work and assisted by the original contributors of [private
 | API & SDK | [![Website](https://img.shields.io/badge/Website-TurboDocx-8A2BE2)](https://www.turbodocx.com/products/api-and-sdk) | Production-ready SDK for e-signature, document generation, template processing, and more |
 | TurboSign | [![Website](https://img.shields.io/badge/Website-TurboDocx-8A2BE2)](https://www.turbodocx.com/products/api-and-sdk) | Digital signature API for seamless e-signature workflows |
 | sdk | [![GitHub](https://img.shields.io/github/stars/turbodocx/sdk?style=social)](https://github.com/TurboDocx/sdk) | Official TurboDocx SDK for seamless API integration |
+| html-to-docx for Blood | [![GitHub](https://img.shields.io/github/stars/turbodocx/html-to-docx-blood?style=social)](https://github.com/TurboDocx/html-to-docx-blood) | This library in the [Blood](https://github.com/anomalyco/blood) language, with the same output. Also for Python and, as WebAssembly, for the browser |
 | next-plugin-llms | [![GitHub](https://img.shields.io/github/stars/turbodocx/next-plugin-llms?style=social)](https://github.com/TurboDocx/next-plugin-llms) | Next.js plugin for automatic llms.txt generation |
 | n8n-nodes-turbodocx | [![npm](https://img.shields.io/npm/v/@turbodocx/n8n-nodes-turbodocx?logo=npm&logoColor=white&label=npm)](https://www.npmjs.com/package/@turbodocx/n8n-nodes-turbodocx) [![GitHub](https://img.shields.io/github/stars/turbodocx/n8n-nodes-turbodocx?style=social)](https://github.com/turbodocx/n8n-nodes-turbodocx) | n8n community node for TurboDocx API & TurboSign |
 | TurboQuote | [![Website](https://img.shields.io/badge/Website-TurboDocx-8A2BE2)](https://www.turbodocx.com) | Sales quotes, proposals, and CPQ workflows with built-in e-signature |
@@ -926,11 +927,7 @@ Font family doesnt work consistently for all word processor softwares
 
 ## Contributing
 
-Pull requests are welcome. For major changes, please open an issue first to discuss what you would like to change.
-
-Please make sure to branch new branches off of develop for contribution.
-
-Before you open a pull request, run `npm run lint:ci` and `npm run prettier:check`; CI runs both, and `npm run lint` checks staged files on commit. Linting is [Oxlint](https://oxc.rs/docs/guide/usage/linter) with every rule category on, configured in `.oxlintrc.json`. Code that predates a rule is counted per rule and file in `.oxlint-baseline-counts.json` (and listed in `.prettier-baseline` for formatting), and new code gets every rule: the checks fail when a count goes up or a new file is unformatted. After you fix old violations or format a listed file, run `npm run lint:baseline` to lock that in; it refuses to grow the lists, and a file renamed with `git mv` keeps its allowance. A pull request that turns a rule on or off, or changes the lint scripts, needs the `lint-baseline-growth` label.
+Pull requests are welcome. See [CONTRIBUTING.md](./CONTRIBUTING.md) for how to open one.
 
 ## Support
 **Proudly Sponsored by TurboDocx** 
