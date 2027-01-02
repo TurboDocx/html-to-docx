@@ -268,6 +268,56 @@ const classifyListItemChildren = (liNode) => {
   return ordered;
 };
 
+// classifyListItemChildren() takes the <div>s of an item apart, so what is in one takes its text
+// styles first. `styledVNode` is the nearest element around `vNode` that has any.
+const cascadeThroughDivs = ({
+  vNode,
+  styledVNode = vNode,
+  itemNode = vNode,
+  docxDocumentInstance,
+}) => {
+  if (!vNodeHasChildren(vNode)) return;
+  vNode.children
+    .filter((childVNode) => isVNode(childVNode) && childVNode.tagName === 'div')
+    .forEach((divVNode) => {
+      const isStyled = Boolean(pickInheritedStyles(divVNode.properties?.style));
+      if (isStyled && vNodeHasChildren(divVNode)) {
+        xmlBuilder.cascadeStyles({
+          parentVNode: styledVNode,
+          childVNodes: [divVNode],
+          docxDocumentInstance,
+        });
+        divVNode.children = divVNode.children.map((childVNode) =>
+          isVText(childVNode) && childVNode.text.trim()
+            ? new VNode('span', { style: {} }, [childVNode])
+            : childVNode
+        );
+        const plainBlocks = divVNode.children.filter(
+          (childVNode) =>
+            LIST_ITEM_BLOCK_TAGS.includes(childVNode.tagName) && !childVNode.properties?.style
+        );
+        xmlBuilder.cascadeStyles({
+          parentVNode: divVNode,
+          childVNodes: divVNode.children,
+          docxDocumentInstance,
+        });
+        // A block's own style replaces the item's in buildList. A style it only inherited must not.
+        plainBlocks.forEach((blockVNode) => {
+          blockVNode.properties.style = {
+            ...itemNode.properties?.style,
+            ...blockVNode.properties.style,
+          };
+        });
+      }
+      cascadeThroughDivs({
+        vNode: divVNode,
+        styledVNode: isStyled ? divVNode : styledVNode,
+        itemNode,
+        docxDocumentInstance,
+      });
+    });
+};
+
 // buildList copies a list's styles onto its items' text; this carries them on to the lists inside.
 const cascadeToSublists = ({ listNode, docxDocumentInstance }) => {
   const cascade = (parentVNode, childVNodes) =>
@@ -286,6 +336,9 @@ const cascadeToSublists = ({ listNode, docxDocumentInstance }) => {
       };
     });
   items.forEach((itemNode) => {
+    if (docxDocumentInstance.browserLayout) {
+      cascadeThroughDivs({ vNode: itemNode, docxDocumentInstance });
+    }
     const sublists = classifyListItemChildren(itemNode).filter(({ kind }) => kind === 'sublist');
     cascade(
       itemNode,
@@ -552,7 +605,11 @@ export const buildList = async ({ vNode, docxDocumentInstance, xmlFragment, tabl
               // Not an <li> tag: use original processing logic
               const paragraphVNode = new VNode(
                 'p',
-                properties, // copy properties for styling purposes
+                // The first child's styles are not for those after it, which are added below. 1.23.3
+                // gave them to the whole item.
+                docxDocumentInstance.browserLayout && tempVNodeObject.node.children.length > 1
+                  ? { ...properties, style: { ...inheritedStyle } }
+                  : properties,
                 isVText(childVNode) || isVNode(childVNode) ? [childVNode] : []
               );
 

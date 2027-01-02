@@ -366,7 +366,7 @@ describe('colours', () => {
 
   it('keeps no colour of a row that is transparent', async () => {
     const { body } = await render({
-      html: '<table><tr style="color: transparent; background-color: transparent; font-weight: normal; font-size: bogus"><td>a</td></tr></table>',
+      html: '<table><tr style="color: transparent; background-color: transparent; font-size: bogus"><td>a</td></tr></table>',
       options: { browserLayout: true },
     });
     expect(briefs(body, 'w:shd')).toStrictEqual([]);

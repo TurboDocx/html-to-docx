@@ -575,13 +575,19 @@ describe('table cells', () => {
       layout: 'browserLayout',
       layoutOptions: { browserLayout: true },
     },
-    ...both([
-      // These do not reach the cells of the row.
-      {
-        css: 'font-weight: 700; font-style: italic; text-decoration: underline; text-align: right',
-        cell: `tcPr p{${PLAIN} r{rPr t"a"}}`,
-      },
-    ]),
+    // Without browserLayout these do not reach the cells of the row. A text-decoration never does.
+    {
+      css: 'font-weight: 700; font-style: italic; text-decoration: underline; text-align: right',
+      cell: `tcPr p{${PLAIN} r{rPr t"a"}}`,
+      layout: 'default layout',
+      layoutOptions: {},
+    },
+    {
+      css: 'font-weight: 700; font-style: italic; text-decoration: underline; text-align: right',
+      cell: 'tcPr p{pPr{spacing[lineRule=auto] jc[val=right]} r{rPr{b i} t"a"}}',
+      layout: 'browserLayout',
+      layoutOptions: { browserLayout: true },
+    },
   ])('$layout: of a row with $css', async ({ css, cell, layoutOptions }) => {
     await expect(
       convert({
