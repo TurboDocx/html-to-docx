@@ -322,6 +322,10 @@ function trimPreNewlines(preVNode) {
   }
 }
 
+// A comment or a doctype draws nothing, but without browserLayout it is an empty text node, as in
+// 1.23.3: an empty paragraph wherever text would be one.
+const isDrawn = ({ type }) => type !== 'comment' && type !== 'directive';
+
 function createConverter(VNodeClass, VTextClass, { browserLayout = false } = {}) {
   const converter = {
     convert(node, getVNodeKey) {
@@ -343,9 +347,11 @@ function createConverter(VNodeClass, VTextClass, { browserLayout = false } = {})
         key = getVNodeKey(attributes);
       }
 
-      const children = Array.prototype.map.call(tag.children || [], (node) =>
-        converter.convert(node, getVNodeKey)
+      // In a <pre> they stay: the newline after one is not the one right after the tag.
+      const nodes = (tag.children || []).filter(
+        (node) => !browserLayout || tag.name === 'pre' || isDrawn(node)
       );
+      const children = nodes.map((node) => converter.convert(node, getVNodeKey));
 
       const vNode = new VNodeClass(tag.name, attributes, children, key);
       if (browserLayout && tag.name === 'pre') {
@@ -388,7 +394,8 @@ function convertHTML(options, html) {
   }
 
   const converter = createConverter(VNode, VText, opts);
-  const tags = parseHTML(htmlString);
+  const nodes = parseHTML(htmlString);
+  const tags = nodes.filter((node) => !opts.browserLayout || isDrawn(node));
 
   // Embedded <style> tags need the option too (an empty string will do), so that existing documents
   // do not change.
