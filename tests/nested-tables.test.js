@@ -942,15 +942,7 @@ describe('Nested Tables - Issue #147', () => {
       expect(texts).toContain('plainRow2');
     });
 
-    /**
-     * KNOWN LIMITATION: a <table> wrapped in a <div> inside a <td> isn't
-     * recursed into — same class of bug as #198 (<table> inside <li>).
-     * buildTableCell only inspects direct children of the <td>; if the
-     * child is a <div>, the cell calls buildParagraph(div), which doesn't
-     * descend into nested tables. Pins current behavior; flipping this
-     * assertion signals the fix has landed.
-     */
-    test('nested table inside a <div> inside a cell — known limitation, does not crash', async () => {
+    test('nested table inside a <div> inside a cell', async () => {
       const html = `
         <table border="1">
           <tr>
@@ -962,9 +954,9 @@ describe('Nested Tables - Issue #147', () => {
           </tr>
         </table>
       `;
-      const { buf } = await inspect(html);
-      expect(Buffer.isBuffer(buf)).toBe(true);
-      // Inner table content is currently dropped — see comment above.
+      const { tableCount, texts } = await inspect(html);
+      expect(tableCount).toBe(2);
+      expect(texts).toContain('inside div in td');
     });
 
     /**
